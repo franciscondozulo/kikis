@@ -1,0 +1,23 @@
+import { api } from '@/lib/api';
+import type { Order } from '@/types';
+
+export type Province = { slug: string; name: string };
+export type AddressInput = { label?: string; recipient_name: string; phone: string; province: string; municipality: string; neighbourhood?: string; street: string; reference?: string; latitude?: number; longitude?: number; is_default?: boolean };
+export type ApiAddress = AddressInput & { id: string; province: Province; neighbourhood: string | null; reference: string | null; latitude: number | null; longitude: number | null; is_default: boolean };
+export type PaymentMethod = 'cash_on_delivery' | 'bank_transfer';
+export type ApiOrder = { number: string; status: 'placed' | 'completed' | 'cancelled'; placed_at: string; cancelled_at: string | null; subtotal: { amount: number; currency: string }; shipping: { amount: number; currency: string }; total: { amount: number; currency: string }; shipping_address: { recipient_name: string; phone: string; province: string; municipality: string; neighbourhood: string | null; street: string; reference: string | null }; payment: { method: PaymentMethod; status: string } | null; delivery: { status: string; code: string | null; delivered_at: string | null } | null; can_cancel: boolean; stores: { id: string; store: { slug: string; name: string }; status: string; subtotal: { amount: number; currency: string }; items: { product: string; name: string; sku: string; quantity: number; unit_price: { amount: number; currency: string }; line_total: { amount: number; currency: string } }[] }[] };
+export type OrderPage = { data: ApiOrder[]; meta: { current_page: number; last_page: number; total: number } };
+const fromApi = (order: ApiOrder): Order => ({ id: order.number, date: order.placed_at.slice(0, 10), status: order.status === 'placed' ? 'Em processamento' : order.status === 'completed' ? 'Entregue' : 'Cancelado', items: order.stores.flatMap((store) => store.items.map((item) => ({ productId: item.product, quantity: item.quantity, price: item.unit_price.amount / 100 }))), total: order.total.amount / 100 });
+export const fetchProvinces = async () => (await api<{ data: Province[] }>('/geo/provinces')).data;
+export const fetchAddresses = async () => (await api<{ data: ApiAddress[] }>('/me/addresses')).data;
+export const createAddress = async (input: AddressInput) => (await api<{ data: ApiAddress }>('/me/addresses', { method: 'POST', body: input })).data;
+export const updateAddress = async (id: string, input: AddressInput) => (await api<{ data: ApiAddress }>(`/me/addresses/${id}`, { method: 'PUT', body: input })).data;
+export const deleteAddress = (id: string) => api(`/me/addresses/${id}`, { method: 'DELETE' });
+export const placeOrder = async (input: { payment_method: PaymentMethod; address_id?: string; address?: AddressInput; save_address?: boolean }, idempotencyKey: string) => (await api<{ data: ApiOrder }>('/checkout', { method: 'POST', body: input, headers: { 'Idempotency-Key': idempotencyKey } })).data;
+export const fetchOrders = async (page = 1) => { const response = await api<OrderPage>(`/me/orders?page=${page}`); return { ...response, data: response.data.map(fromApi) }; };
+export const fetchOrder = async (number: string) => fromApi((await api<{ data: ApiOrder }>(`/me/orders/${encodeURIComponent(number)}`)).data);
+export const cancelOrder = async (number: string) => fromApi((await api<{ data: ApiOrder }>(`/me/orders/${encodeURIComponent(number)}/cancel`, { method: 'POST' })).data);
+export const fetchCourierDeliveries = async (scope: 'available' | 'mine') => (await api<{ data: unknown[] }>(`/courier/deliveries?scope=${scope}`)).data;
+export const claimDelivery = (number: string) => api(`/courier/deliveries/${encodeURIComponent(number)}/claim`, { method: 'POST' });
+export const pickupStop = (number: string, stopId: string) => api(`/courier/deliveries/${encodeURIComponent(number)}/pickups/${encodeURIComponent(stopId)}`, { method: 'POST' });
+export const confirmDelivery = (number: string, code: string) => api(`/courier/deliveries/${encodeURIComponent(number)}/confirm`, { method: 'POST', body: { code } });

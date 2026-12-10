@@ -1,0 +1,14 @@
+import { api } from '@/lib/api';
+import type { CartItem } from '@/types';
+export type ApiCartItem = { product: string; variant_id: string | null; quantity: number; available: number; unit_price: { amount: number; currency: string }; line_total: { amount: number; currency: string } };
+export type ApiCart = { items: ApiCartItem[]; item_count: number; subtotal: { amount: number; currency: string } };
+export const MAX_PER_LINE = 10;
+export const fetchCart = async () => (await api<{ data: ApiCart }>('/cart')).data;
+export const putCartItem = async (product: string, quantity: number) => (await api<{ data: ApiCart }>('/cart/items', { method: 'PUT', body: { product, quantity } })).data;
+export const deleteCart = async () => (await api<{ data: ApiCart }>('/cart', { method: 'DELETE' })).data;
+export const mergeCart = async (items: CartItem[]) => (await api<{ data: ApiCart }>('/cart/merge', { method: 'POST', body: { items: items.map((item) => ({ product: item.productId, quantity: Math.min(MAX_PER_LINE, Math.max(1, item.quantity)) })) } })).data;
+export const cartToLines = (cart: ApiCart): CartItem[] => cart.items.map((item) => ({ productId: item.product, quantity: item.quantity }));
+export const fetchFavorites = async () => (await api<{ data: { slug: string }[] }>('/me/favorites')).data.map((item) => item.slug);
+export const putFavorite = (slug: string) => api(`/me/favorites/${encodeURIComponent(slug)}`, { method: 'PUT' });
+export const deleteFavorite = (slug: string) => api(`/me/favorites/${encodeURIComponent(slug)}`, { method: 'DELETE' });
+export const mergeFavorites = async (slugs: string[]) => (await api<{ data: { slug: string }[] }>('/me/favorites/merge', { method: 'POST', body: { slugs } })).data.map((item) => item.slug);
