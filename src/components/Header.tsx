@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { useStore } from '@/store/StoreContext';
 import { useRouter } from '@/router';
-import { categories } from '@/data/catalog';
+import { useCategoryList } from '@/hooks/useCategoryList';
 import { cn } from '@/lib/format';
 
 function SearchBar({ mobile = false }: { mobile?: boolean }) {
@@ -104,6 +104,7 @@ function AccountDropdown() {
 export function Header() {
   const { cartCount, wishlist } = useStore();
   const { navigate, path } = useRouter();
+  const { categories } = useCategoryList();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
@@ -160,11 +161,11 @@ export function Header() {
           <div className="hidden items-center gap-1 overflow-x-auto py-1.5 text-sm lg:flex">
             {categories.map((c) => (
               <button
-                key={c.id}
-                onClick={() => navigate(`/produtos?cat=${c.id}`)}
+                key={c.slug}
+                onClick={() => navigate(`/produtos?cat=${c.slug}`)}
                 className={cn(
                   'whitespace-nowrap rounded-full px-3 py-1.5 font-medium transition-colors',
-                  path === `/produtos?cat=${c.id}`
+                  path === `/produtos?cat=${c.slug}`
                     ? 'bg-primary-50 text-primary-700'
                     : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900',
                 )}
@@ -182,10 +183,10 @@ export function Header() {
               <div className="grid grid-cols-2 gap-1.5">
                 {categories.map((c) => (
                   <button
-                    key={c.id}
+                    key={c.slug}
                     onClick={() => {
                       setMobileOpen(false);
-                      navigate(`/produtos?cat=${c.id}`);
+                      navigate(`/produtos?cat=${c.slug}`);
                     }}
                     className="rounded-lg bg-neutral-100 px-3 py-2 text-sm font-medium text-neutral-700 active:bg-neutral-200"
                   >

@@ -1,5 +1,5 @@
 import { Headphones, Lock, RotateCcw, ShieldCheck, Truck } from 'lucide-react';
-import { categories } from '@/data/catalog';
+import { useCategoryList } from '@/hooks/useCategoryList';
 import { useRouter } from '@/router';
 
 const benefits = [
@@ -16,6 +16,7 @@ const footerNav: Record<string, string[]> = {
 
 export function Footer() {
   const { navigate } = useRouter();
+  const { categories } = useCategoryList();
   return (
     <footer className="mt-16 border-t border-neutral-200 bg-white">
       <div className="mx-auto max-w-7xl px-4 py-10">
@@ -50,9 +51,9 @@ export function Footer() {
             <h4 className="text-sm font-semibold text-neutral-900">Categorias</h4>
             <ul className="mt-3 space-y-2">
               {categories.slice(0, 6).map((c) => (
-                <li key={c.id}>
+                <li key={c.slug}>
                   <button
-                    onClick={() => navigate(`/produtos?cat=${c.id}`)}
+                    onClick={() => navigate(`/produtos?cat=${c.slug}`)}
                     className="text-sm text-neutral-500 transition-colors hover:text-primary-700"
                   >
                     {c.name}

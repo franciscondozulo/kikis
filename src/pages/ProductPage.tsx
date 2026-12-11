@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ChevronRight,
   Heart,
@@ -12,47 +12,63 @@ import {
   Truck,
   Zap,
 } from 'lucide-react';
-import { products, reviews, sellers, categories } from '@/data/catalog';
+import { useProduct, useRelatedProducts, toProduct, isNotFound } from '@/lib/catalog-api';
 import type { Product } from '@/types';
 import { useParams } from 'react-router-dom';
 import { useStore } from '@/store/StoreContext';
 import { useRouter } from '@/router';
-import { cn, formatDate, formatPrice } from '@/lib/format';
+import { useCategoryList } from '@/hooks/useCategoryList';
+import { cn, formatPrice } from '@/lib/format';
 import { DiscountBadge, FreeShippingBadge, Price, Rating, StockBadge } from '@/components/shared';
 import { ProductCard } from '@/components/ProductCard';
 
 export function ProductPage() {
   const { productId = '' } = useParams();
-  const product = products.find((p) => p.id === productId);
   const { addToCart, toggleWishlist, isWishlisted, notify } = useStore();
   const { navigate } = useRouter();
+  const { categories } = useCategoryList();
+
+  const { data: apiProduct, isPending, isError, error } = useProduct(productId);
+  const { data: apiRelated } = useRelatedProducts(productId);
+  const product = apiProduct ? toProduct(apiProduct) : null;
+  const related = (apiRelated ?? []).map(toProduct);
 
   const [imgIndex, setImgIndex] = useState(0);
-  const [color, setColor] = useState<string | undefined>();
-  const [size, setSize] = useState<string | undefined>();
   const [qty, setQty] = useState(1);
 
   useEffect(() => {
     setImgIndex(0);
     setQty(1);
-    setColor(undefined);
-    setSize(undefined);
   }, [productId]);
 
-  const productReviews = useMemo(() => reviews.filter((r) => r.productId === productId), [productId]);
-  const related = useMemo(
-    () =>
-      products
-        .filter((p) => p.id !== productId && (p.categoryId === product?.categoryId || p.sellerId === product?.sellerId))
-        .slice(0, 6),
-    [productId, product],
-  );
+  if (isPending) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-6">
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,480px)_1fr_280px]">
+          <div className="skeleton aspect-square rounded-2xl" />
+          <div className="flex flex-col gap-4">
+            <div className="skeleton h-8 w-3/4 rounded" />
+            <div className="skeleton h-5 w-1/2 rounded" />
+            <div className="skeleton h-24 w-full rounded-xl" />
+            <div className="skeleton h-12 w-full rounded-full" />
+          </div>
+          <div className="skeleton h-48 w-full rounded-xl" />
+        </div>
+      </div>
+    );
+  }
 
-  if (!product) {
+  if (isError || !product) {
     return (
       <div className="mx-auto flex max-w-7xl flex-col items-center gap-4 px-4 py-24 text-center">
-        <h1 className="text-2xl font-bold">Produto não encontrado</h1>
-        <p className="text-neutral-500">O produto que procuras já não está disponível.</p>
+        <h1 className="text-2xl font-bold">
+          {isNotFound(error) ? 'Produto não encontrado' : 'Não foi possível carregar o produto'}
+        </h1>
+        <p className="text-neutral-500">
+          {isNotFound(error)
+            ? 'O produto que procuras já não está disponível.'
+            : 'Verifica a tua ligação e tenta novamente.'}
+        </p>
         <button
           onClick={() => navigate('/produtos')}
           className="rounded-full bg-primary-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-primary-700"
@@ -63,13 +79,12 @@ export function ProductPage() {
     );
   }
 
-  const seller = sellers.find((s) => s.id === product.sellerId)!;
   const outOfStock = product.stock === 0;
   const wished = isWishlisted(product.id);
-  const variant = [color, size].filter(Boolean).join(' / ') || undefined;
+  const categoryName = categories.find((c) => c.slug === product.categoryId)?.name ?? product.categoryId;
 
   const buyNow = () => {
-    addToCart(product.id, qty, variant);
+    addToCart(product.id, qty);
     navigate('/checkout');
   };
 
@@ -82,7 +97,7 @@ export function ProductPage() {
           onClick={() => navigate(`/produtos?cat=${product.categoryId}`)}
           className="hover:text-primary-700"
         >
-          {categories.find((c) => c.id === product.categoryId)?.name ?? product.categoryId}
+          {categoryName}
         </button>
         <ChevronRight className="h-3.5 w-3.5" />
         <span className="truncate text-neutral-800">{product.name}</span>
@@ -106,20 +121,22 @@ export function ProductPage() {
               <Heart className={cn('h-5 w-5', wished && 'fill-error-500')} />
             </button>
           </div>
-          <div className="flex gap-2">
-            {product.images.map((src, i) => (
-              <button
-                key={src}
-                onClick={() => setImgIndex(i)}
-                className={cn(
-                  'h-16 w-16 overflow-hidden rounded-lg border-2 transition-colors sm:h-20 sm:w-20',
-                  i === imgIndex ? 'border-primary-600' : 'border-transparent opacity-70 hover:opacity-100',
-                )}
-              >
-                <img src={src} alt="" className="h-full w-full object-cover" />
-              </button>
-            ))}
-          </div>
+          {product.images.length > 1 && (
+            <div className="flex gap-2">
+              {product.images.map((src, i) => (
+                <button
+                  key={src}
+                  onClick={() => setImgIndex(i)}
+                  className={cn(
+                    'h-16 w-16 overflow-hidden rounded-lg border-2 transition-colors sm:h-20 sm:w-20',
+                    i === imgIndex ? 'border-primary-600' : 'border-transparent opacity-70 hover:opacity-100',
+                  )}
+                >
+                  <img src={src} alt="" className="h-full w-full object-cover" />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="flex flex-col gap-4">
@@ -140,50 +157,6 @@ export function ProductPage() {
               </p>
             )}
           </div>
-
-          {product.colors && (
-            <div>
-              <p className="mb-2 text-sm font-semibold">Cor: <span className="font-normal text-neutral-600">{color ?? 'Escolhe uma opção'}</span></p>
-              <div className="flex flex-wrap gap-2">
-                {product.colors.map((c) => (
-                  <button
-                    key={c}
-                    onClick={() => setColor(c)}
-                    className={cn(
-                      'rounded-lg border px-3.5 py-1.5 text-sm transition-colors',
-                      color === c
-                        ? 'border-primary-600 bg-primary-50 font-semibold text-primary-700'
-                        : 'border-neutral-200 text-neutral-700 hover:border-neutral-400',
-                    )}
-                  >
-                    {c}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {product.sizes && (
-            <div>
-              <p className="mb-2 text-sm font-semibold">Tamanho: <span className="font-normal text-neutral-600">{size ?? 'Escolhe uma opção'}</span></p>
-              <div className="flex flex-wrap gap-2">
-                {product.sizes.map((s) => (
-                  <button
-                    key={s}
-                    onClick={() => setSize(s)}
-                    className={cn(
-                      'h-9 w-12 rounded-lg border text-sm transition-colors',
-                      size === s
-                        ? 'border-primary-600 bg-primary-50 font-semibold text-primary-700'
-                        : 'border-neutral-200 text-neutral-700 hover:border-neutral-400',
-                    )}
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
 
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center rounded-lg border border-neutral-200">
@@ -209,7 +182,7 @@ export function ProductPage() {
 
           <div className="flex flex-col gap-2 sm:flex-row">
             <button
-              onClick={() => addToCart(product.id, qty, variant)}
+              onClick={() => addToCart(product.id, qty)}
               disabled={outOfStock}
               className="flex flex-1 items-center justify-center gap-2 rounded-full border-2 border-primary-600 py-3 text-sm font-bold text-primary-700 transition-colors hover:bg-primary-50 disabled:cursor-not-allowed disabled:border-neutral-200 disabled:text-neutral-400"
             >
@@ -226,24 +199,19 @@ export function ProductPage() {
 
           <div className="rounded-xl border border-neutral-200 p-4">
             <h2 className="mb-3 text-sm font-bold">Descrição</h2>
-            <p className="text-sm leading-relaxed text-neutral-600">{product.description}</p>
+            <p className="whitespace-pre-line text-sm leading-relaxed text-neutral-600">{product.description}</p>
           </div>
         </div>
 
         <aside className="flex flex-col gap-4">
           <div className="rounded-xl border border-neutral-200 p-4">
-            <button onClick={() => notify('Página da loja disponível em breve — demonstração', 'info')} className="flex w-full items-start gap-3 text-left">
+            <button onClick={() => notify('Página da loja disponível em breve', 'info')} className="flex w-full items-start gap-3 text-left">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-50 text-primary-700">
                 <Store className="h-5 w-5" />
               </span>
               <span>
-                <span className="block font-bold text-neutral-900">{seller.name}</span>
-                <span className="mt-0.5 flex items-center gap-1 text-xs text-neutral-500">
-                  <Rating value={seller.rating} /> · {seller.followers.toLocaleString('pt-PT')} seguidores
-                </span>
-                <span className="mt-0.5 block text-xs text-neutral-400">
-                  Desde {seller.since} · {seller.location}
-                </span>
+                <span className="block font-bold text-neutral-900">{product.sellerName ?? 'Loja Kikis'}</span>
+                <span className="mt-0.5 block text-xs text-neutral-400">Vendedor verificado</span>
               </span>
             </button>
           </div>
@@ -253,7 +221,7 @@ export function ProductPage() {
               <Truck className="h-4 w-4 shrink-0 text-primary-600" />
               <span>
                 <span className="block font-semibold">
-                  {product.freeShipping ? 'Portes grátis' : formatPrice(3.5)}
+                  {product.freeShipping ? 'Portes grátis' : 'Portes à parte'}
                 </span>
                 <span className="text-xs text-neutral-500">Entrega estimada: 3-5 dias úteis</span>
               </span>
@@ -282,36 +250,6 @@ export function ProductPage() {
           </div>
         </aside>
       </div>
-
-      <section className="mt-12">
-        <h2 className="mb-4 text-xl font-bold">Avaliações e comentários</h2>
-        {productReviews.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-neutral-300 bg-white py-12 text-center text-sm text-neutral-500">
-            Ainda não há avaliações para este produto. Seja o primeiro a avaliar após a compra.
-          </div>
-        ) : (
-          <div className="grid gap-3 md:grid-cols-2">
-            {productReviews.map((r) => (
-              <article key={r.id} className="rounded-xl border border-neutral-200 bg-white p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary-50 text-sm font-bold text-primary-700">
-                      {r.author.charAt(0)}
-                    </span>
-                    <div>
-                      <p className="text-sm font-semibold">{r.author}</p>
-                      <Rating value={r.rating} />
-                    </div>
-                  </div>
-                  <span className="text-xs text-neutral-400">{formatDate(r.date)}</span>
-                </div>
-                <h3 className="mt-3 text-sm font-bold">{r.title}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-neutral-600">{r.comment}</p>
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
 
       {related.length > 0 && (
         <section className="mt-12">

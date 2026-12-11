@@ -1,94 +1,94 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, SlidersHorizontal, X } from 'lucide-react';
-import { categories, products, sellers } from '@/data/catalog';
-import type { Product } from '@/types';
+import { useProducts, useCategories, toProduct, type ProductSort } from '@/lib/catalog-api';
 import { ProductCard, ProductCardSkeleton } from '@/components/ProductCard';
 import { useRouter } from '@/router';
 import { cn, formatPrice } from '@/lib/format';
 
-type SortKey = 'relevancia' | 'popular' | 'recentes' | 'preco_asc' | 'preco_desc' | 'avaliacao' | 'desconto';
+type SortKey = ProductSort;
 
 const sortLabels: Record<SortKey, string> = {
-  relevancia: 'Mais relevantes',
+  relevancia: 'Mais relevantes' as string,
+  featured: 'Mais relevantes',
   popular: 'Mais vendidos',
-  recentes: 'Mais recentes',
-  preco_asc: 'Menor preço',
-  preco_desc: 'Maior preço',
-  avaliacao: 'Melhor avaliados',
-  desconto: 'Maior desconto',
-};
+  newest: 'Mais recentes',
+  recentes: 'Mais recentes' as string,
+  preco_asc: 'Menor preço' as string,
+  price_asc: 'Menor preço',
+  preco_desc: 'Maior preço' as string,
+  price_desc: 'Maior preço',
+  avaliacao: 'Melhor avaliados' as string,
+  rating: 'Melhor avaliados',
+  desconto: 'Maior desconto' as string,
+} as Record<SortKey, string>;
 
-const MAX_PRICE = 500;
+// Mapeia chaves de ordenação usadas nos URLs do protótipo para as da API.
+const sortToApi = {
+  relevancia: 'featured',
+  featured: 'featured',
+  popular: 'popular',
+  newest: 'newest',
+  recentes: 'newest',
+  preco_asc: 'price_asc',
+  price_asc: 'price_asc',
+  preco_desc: 'price_desc',
+  price_desc: 'price_desc',
+  avaliacao: 'rating',
+  rating: 'rating',
+  desconto: 'featured',
+} as Record<SortKey, ProductSort>;
 
-export function CatalogPage({ query }: { query: string }) {
+const MAX_PRICE = 500_000;
+
+export function CatalogPage() {
   const { path, navigate } = useRouter();
 
   const params = useMemo(() => new URLSearchParams(path.split('?')[1] ?? ''), [path]);
   const initialCat = params.get('cat') ?? '';
   const initialQ = params.get('q') ?? '';
+  const initialSort = (params.get('sort') ?? 'relevancia') as SortKey;
 
   const [cat, setCat] = useState(initialCat);
   const [q, setQ] = useState(initialQ);
   const [maxPrice, setMaxPrice] = useState(MAX_PRICE);
   const [minRating, setMinRating] = useState(0);
-  const [sort, setSort] = useState<SortKey>('relevancia');
+  const [sort, setSort] = useState<SortKey>(initialSort);
+  const [page, setPage] = useState(1);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
+
+  const { data: apiCategories } = useCategories();
+  const categories = apiCategories ?? [];
+
+  const filters = useMemo(
+    () => ({
+      q: q || undefined,
+      category: cat || undefined,
+      ...(maxPrice < MAX_PRICE ? { maxPrice } : {}),
+      ...(minRating > 0 ? { minRating } : {}),
+      sort: sortToApi[sort],
+      onSale: (sort as string) === 'desconto' || undefined,
+      page,
+      perPage: 24,
+    }),
+    [q, cat, maxPrice, minRating, sort, page],
+  );
+
+  const { data, isPending, isError, refetch } = useProducts(filters);
+  const products = useMemo(() => (data?.data ?? []).map(toProduct), [data]);
+  const meta = data?.meta;
+  const loading = isPending;
 
   useEffect(() => {
     setCat(initialCat);
     setQ(initialQ);
+    setPage(1);
   }, [initialCat, initialQ]);
 
   useEffect(() => {
-    setLoading(true);
-    const t = window.setTimeout(() => setLoading(false), 350);
-    return () => window.clearTimeout(t);
+    setPage(1);
   }, [cat, q, maxPrice, minRating, sort]);
 
-  const filtered = useMemo(() => {
-    let list: Product[] = [...products];
-    if (cat) list = list.filter((p) => p.categoryId === cat);
-    if (q) {
-      const needle = q.toLowerCase();
-      list = list.filter(
-        (p) =>
-          p.name.toLowerCase().includes(needle) ||
-          p.description.toLowerCase().includes(needle) ||
-          sellers.find((s) => s.id === p.sellerId)?.name.toLowerCase().includes(needle),
-      );
-    }
-    list = list.filter((p) => p.price <= maxPrice && p.rating >= minRating);
-    switch (sort) {
-      case 'popular':
-        list.sort((a, b) => b.sold - a.sold);
-        break;
-      case 'recentes':
-        list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-        break;
-      case 'preco_asc':
-        list.sort((a, b) => a.price - b.price);
-        break;
-      case 'preco_desc':
-        list.sort((a, b) => b.price - a.price);
-        break;
-      case 'avaliacao':
-        list.sort((a, b) => b.rating - a.rating);
-        break;
-      case 'desconto':
-        list.sort(
-          (a, b) =>
-            (b.oldPrice ? (b.oldPrice - b.price) / b.oldPrice : 0) -
-            (a.oldPrice ? (a.oldPrice - a.price) / a.oldPrice : 0),
-        );
-        break;
-      default:
-        break;
-    }
-    return list;
-  }, [cat, q, maxPrice, minRating, sort]);
-
-  const activeCat = categories.find((c) => c.id === cat);
+  const activeCat = categories.find((c) => c.slug === cat);
   const hasFilters = cat || q || maxPrice < MAX_PRICE || minRating > 0;
 
   const clearFilters = () => {
@@ -115,11 +115,11 @@ export function CatalogPage({ query }: { query: string }) {
           </button>
           {categories.map((c) => (
             <button
-              key={c.id}
-              onClick={() => setCat(c.id)}
+              key={c.slug}
+              onClick={() => setCat(c.slug)}
               className={cn(
                 'rounded-lg px-3 py-1.5 text-left text-sm transition-colors',
-                cat === c.id
+                cat === c.slug
                   ? 'bg-primary-50 font-semibold text-primary-700'
                   : 'text-neutral-600 hover:bg-neutral-100',
               )}
@@ -134,15 +134,15 @@ export function CatalogPage({ query }: { query: string }) {
         <h3 className="mb-2.5 text-sm font-bold text-neutral-900">Preço até {formatPrice(maxPrice)}</h3>
         <input
           type="range"
-          min={10}
+          min={1000}
           max={MAX_PRICE}
-          step={10}
+          step={1000}
           value={maxPrice}
           onChange={(e) => setMaxPrice(Number(e.target.value))}
           className="w-full accent-primary-600"
         />
         <div className="mt-1 flex justify-between text-xs text-neutral-400">
-          <span>10 €</span>
+          <span>{formatPrice(1000)}</span>
           <span>{formatPrice(MAX_PRICE)}+</span>
         </div>
       </div>
@@ -183,7 +183,9 @@ export function CatalogPage({ query }: { query: string }) {
       <div className="mb-5">
         <p className="text-sm text-neutral-500">
           {activeCat ? activeCat.name : q ? `Resultados para "${q}"` : 'Todos os produtos'} ·{' '}
-          <span className="font-semibold text-neutral-800">{filtered.length} produtos</span>
+          <span className="font-semibold text-neutral-800">
+            {meta ? `${meta.total} produtos` : 'A carregar...'}
+          </span>
         </p>
         {q && (
           <h1 className="mt-1 text-xl font-bold">
@@ -212,23 +214,38 @@ export function CatalogPage({ query }: { query: string }) {
                 onChange={(e) => setSort(e.target.value as SortKey)}
                 className="appearance-none rounded-lg border border-neutral-200 bg-white py-2 pl-3.5 pr-9 text-sm font-medium text-neutral-700 outline-none focus:border-primary-500"
               >
-                {(Object.keys(sortLabels) as SortKey[]).map((k) => (
-                  <option key={k} value={k}>
-                    {sortLabels[k]}
-                  </option>
-                ))}
+                {(Object.keys(sortToApi) as SortKey[])
+                  .filter((k) => sortToApi[k] === k || ['relevancia', 'recentes', 'preco_asc', 'preco_desc', 'avaliacao', 'desconto', 'popular'].includes(k))
+                  .map((k) => (
+                    <option key={k} value={k}>
+                      {sortLabels[k]}
+                    </option>
+                  ))}
               </select>
               <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
             </div>
           </div>
 
-          {loading ? (
+          {isError ? (
+            <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-error-200 bg-error-50/40 py-20 text-center">
+              <h3 className="text-lg font-bold">Não foi possível carregar os produtos</h3>
+              <p className="max-w-xs text-sm text-neutral-500">
+                Verifica a tua ligação e tenta novamente.
+              </p>
+              <button
+                onClick={() => void refetch()}
+                className="mt-1 rounded-full bg-primary-600 px-5 py-2 text-sm font-semibold text-white hover:bg-primary-700"
+              >
+                Tentar novamente
+              </button>
+            </div>
+          ) : loading ? (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
               {Array.from({ length: 8 }).map((_, i) => (
                 <ProductCardSkeleton key={i} />
               ))}
             </div>
-          ) : filtered.length === 0 ? (
+          ) : products.length === 0 ? (
             <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-neutral-300 bg-white py-20 text-center">
               <span className="text-4xl">🔍</span>
               <h3 className="text-lg font-bold">Nenhum produto encontrado</h3>
@@ -243,11 +260,34 @@ export function CatalogPage({ query }: { query: string }) {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
-              {filtered.map((p) => (
-                <ProductCard key={p.id} product={p} />
-              ))}
-            </div>
+            <>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
+                {products.map((p) => (
+                  <ProductCard key={p.id} product={p} />
+                ))}
+              </div>
+              {meta && meta.last_page > 1 && (
+                <div className="mt-8 flex items-center justify-center gap-2">
+                  <button
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    disabled={page <= 1}
+                    className="rounded-lg border border-neutral-200 px-4 py-2 text-sm font-semibold text-neutral-600 transition-colors hover:bg-neutral-50 disabled:opacity-40"
+                  >
+                    Anterior
+                  </button>
+                  <span className="px-3 text-sm text-neutral-600">
+                    Página {meta.current_page} de {meta.last_page}
+                  </span>
+                  <button
+                    onClick={() => setPage((p) => Math.min(meta.last_page, p + 1))}
+                    disabled={page >= meta.last_page}
+                    className="rounded-lg border border-neutral-200 px-4 py-2 text-sm font-semibold text-neutral-600 transition-colors hover:bg-neutral-50 disabled:opacity-40"
+                  >
+                    Seguinte
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>
@@ -267,7 +307,7 @@ export function CatalogPage({ query }: { query: string }) {
               onClick={() => setFiltersOpen(false)}
               className="mt-5 w-full rounded-full bg-primary-600 py-3 text-sm font-bold text-white"
             >
-              Ver {filtered.length} produtos
+              Ver {meta?.total ?? products.length} produtos
             </button>
           </div>
         </div>

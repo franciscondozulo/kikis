@@ -22,7 +22,7 @@ export function toProduct(product: ApiProduct): Product {
   return {
     id: product.slug, name: product.name, description: product.description, price: money(product.price),
     ...(product.old_price ? { oldPrice: money(product.old_price) } : {}), rating: product.rating, reviewCount: product.reviews,
-    sold: product.sold, stock: product.stock, categoryId: product.category.slug, sellerId: product.store.id,
+    sold: product.sold, stock: product.stock, categoryId: product.category.slug, sellerId: product.store.id, sellerName: product.store.name,
     images: product.images.length ? product.images.map((image) => image.url) : [product.image ?? placeholder],
     colors: attributes.color ? [attributes.color] : undefined,
     sizes: attributes.size ? [attributes.size] : undefined, createdAt: new Date().toISOString(), freeShipping: true,
@@ -45,7 +45,8 @@ export const fetchProduct = async (slug: string, signal?: AbortSignal) => (await
 export const fetchRelated = async (slug: string, limit = 6, signal?: AbortSignal) => (await api<{ data: ApiProduct[] }>(`/products/${encodeURIComponent(slug)}/related?limit=${limit}`, signal ? { signal } : {})).data;
 export const fetchCategories = async () => (await api<{ data: { slug: string; name: string }[] }>('/categories')).data;
 export const productQuery = (slug: string) => queryOptions({ queryKey: ['product', slug], queryFn: ({ signal }) => fetchProduct(slug, signal), staleTime: 60_000 });
-export function useProducts(filters: ProductFilters) { return useQuery({ queryKey: ['products', filters], queryFn: ({ signal }) => fetchProducts(filters, signal), placeholderData: keepPreviousData, staleTime: 60_000 }); }
+export function useProducts(filters: ProductFilters) { return useQuery({ queryKey: ['products', filters], queryFn: ({ signal }) => fetchProducts(filters, signal), placeholderData: keepPreviousData, staleTime: 60_000, retry: 1 }); }
 export function useProduct(slug: string) { return useQuery({ ...productQuery(slug), enabled: Boolean(slug) }); }
 export function useRelatedProducts(slug: string) { return useQuery({ queryKey: ['products', 'related', slug], queryFn: ({ signal }) => fetchRelated(slug, 6, signal), enabled: Boolean(slug), staleTime: 60_000 }); }
+export function useCategories() { return useQuery({ queryKey: ['categories'], queryFn: fetchCategories, staleTime: 300_000 }); }
 export const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404;

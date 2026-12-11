@@ -48,7 +48,7 @@ export default function App() {
           <main className="flex-1">
             <Switch>
               <Route path="/" element={<HomePage />} />
-              <Route path="/produtos" element={<CatalogPage query="" />} />
+              <Route path="/produtos" element={<CatalogPage />} />
               <Route path="/produto/:productId" element={<ProductPage />} />
               <Route path="/carrinho" element={<CartPage />} />
               <Route path="/checkout" element={<CheckoutPage />} />

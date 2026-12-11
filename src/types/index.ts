@@ -24,6 +24,7 @@ export interface Product {
   stock: number;
   categoryId: string;
   sellerId: string;
+  sellerName?: string;
   images: string[];
   colors?: string[];
   sizes?: string[];

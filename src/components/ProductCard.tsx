@@ -1,6 +1,5 @@
 import { Heart, ShoppingCart } from 'lucide-react';
 import type { Product } from '@/types';
-import { sellers } from '@/data/catalog';
 import { useStore } from '@/store/StoreContext';
 import { useRouter } from '@/router';
 import { formatCompact, cn } from '@/lib/format';
@@ -9,7 +8,6 @@ import { DiscountBadge, FreeShippingBadge, Price, Rating } from '@/components/sh
 export function ProductCard({ product }: { product: Product }) {
   const { addToCart, toggleWishlist, isWishlisted } = useStore();
   const { navigate } = useRouter();
-  const seller = sellers.find((s) => s.id === product.sellerId);
   const wished = isWishlisted(product.id);
   const outOfStock = product.stock === 0;
 
@@ -59,7 +57,7 @@ export function ProductCard({ product }: { product: Product }) {
         <Price product={product} />
         <Rating value={product.rating} count={product.reviewCount} />
         <p className="text-xs text-neutral-400">{formatCompact(product.sold)} vendidos</p>
-        <p className="truncate text-xs text-neutral-500">{seller?.name}</p>
+        <p className="truncate text-xs text-neutral-500">{product.sellerName ?? 'Loja Kikis'}</p>
         <div className="mt-auto flex items-center justify-between gap-2 pt-1">
           <FreeShippingBadge show={product.freeShipping} />
           <button
