@@ -52,6 +52,7 @@ export type OrderStatus = 'Em processamento' | 'Enviado' | 'Entregue' | 'Cancela
 
 export interface OrderItem {
   productId: string;
+  name?: string;
   quantity: number;
   price: number;
 }
@@ -62,6 +63,7 @@ export interface Order {
   status: OrderStatus;
   items: OrderItem[];
   total: number;
+  canCancel?: boolean;
 }
 
 export interface Address {

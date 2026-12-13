@@ -1,16 +1,18 @@
 import { Minus, Plus, ShieldCheck, ShoppingBag, Trash2 } from 'lucide-react';
-import { products } from '@/data/catalog';
 import { useStore } from '@/store/StoreContext';
+import { useProductsBySlugs } from '@/hooks/useProductsBySlugs';
 import { useRouter } from '@/router';
 import { formatPrice } from '@/lib/format';
 
-const FREE_SHIPPING_THRESHOLD = 35;
-const SHIPPING_COST = 3.5;
+const FREE_SHIPPING_THRESHOLD = 50_000;
+const SHIPPING_COST = 2_500;
 
 export function CartPage() {
-  const { cart, updateQuantity, removeFromCart, cartSubtotal } = useStore();
+  const { cart, updateQuantity, removeFromCart } = useStore();
   const { navigate } = useRouter();
+  const { bySlug, loading } = useProductsBySlugs(cart.map((item) => item.productId));
 
+  const cartSubtotal = cart.reduce((total, item) => total + (bySlug[item.productId]?.price ?? 0) * item.quantity, 0);
   const shipping = cartSubtotal === 0 || cartSubtotal >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_COST;
   const total = cartSubtotal + shipping;
   const missing = FREE_SHIPPING_THRESHOLD - cartSubtotal;
@@ -46,7 +48,7 @@ export function CartPage() {
             </div>
           )}
           {cart.map((item) => {
-            const p = products.find((pr) => pr.id === item.productId);
+            const p = bySlug[item.productId];
             if (!p) return null;
             return (
               <article
@@ -118,7 +120,8 @@ export function CartPage() {
           </dl>
           <button
             onClick={() => navigate('/checkout')}
-            className="mt-5 w-full rounded-full bg-primary-600 py-3 text-sm font-bold text-white transition-colors hover:bg-primary-700"
+            disabled={loading}
+            className="mt-5 w-full rounded-full bg-primary-600 py-3 text-sm font-bold text-white transition-colors hover:bg-primary-700 disabled:opacity-60"
           >
             Finalizar compra
           </button>
@@ -127,6 +130,9 @@ export function CartPage() {
           </p>
         </aside>
       </div>
+      {loading && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1 animate-pulse bg-primary-600/20" />
+      )}
     </div>
   );
 }
