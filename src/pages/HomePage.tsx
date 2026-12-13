@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight, Sparkles, Timer } from 'lucide-react';
-import { useProducts, useCategories, toProduct } from '@/lib/catalog-api';
+import { useProducts, useCategories, toProduct, type ApiProduct } from '@/lib/catalog-api';
 import { ProductCard, ProductCardSkeleton } from '@/components/ProductCard';
 import { useRouter } from '@/router';
 import { cn, formatPrice } from '@/lib/format';
@@ -197,7 +197,7 @@ export function HomePage() {
   const deals = useProducts({ onSale: true, perPage: 6 });
   const recommended = useProducts({ sort: 'rating', perPage: 6 });
 
-  const map = (q: { data?: { data: unknown[] } }) => (q.data?.data ?? []).map(toProduct);
+  const map = (q: { data?: { data: ApiProduct[] } }) => (q.data?.data ?? []).map(toProduct);
   const grid = 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 sm:gap-4';
 
   return (

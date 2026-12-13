@@ -462,33 +462,6 @@ export const reviews: Review[] = [
   { id: 'r12', productId: 'p23', author: 'Duarte T.', rating: 5, date: '2026-12-02', title: 'Aderência excelente', comment: 'Não escorrega nem com suor. As marcas de alinhamento ajudam muito nas posturas.' },
 ];
 
-export const demoOrders: Order[] = [
-  {
-    id: 'SG-2026-1042',
-    date: '2026-11-28',
-    status: 'Entregue',
-    items: [{ productId: 'p3', quantity: 1, price: 89.9 }],
-    total: 89.9,
-  },
-  {
-    id: 'SG-2026-1087',
-    date: '2026-12-02',
-    status: 'Enviado',
-    items: [
-      { productId: 'p5', quantity: 1, price: 64.9 },
-      { productId: 'p23', quantity: 1, price: 27.9 },
-    ],
-    total: 92.8,
-  },
-  {
-    id: 'SG-2026-1103',
-    date: '2026-12-05',
-    status: 'Em processamento',
-    items: [{ productId: 'p13', quantity: 1, price: 119.0 }],
-    total: 119.0,
-  },
-];
-
 export const demoAddresses: Address[] = [
   { id: 'a1', label: 'Casa', name: 'Maria Ferreira', line: 'Rua das Flores, 42, 2.º Dto', city: 'Lisboa, 1700-123', phone: '+351 912 345 678', isDefault: true },
   { id: 'a2', label: 'Trabalho', name: 'Maria Ferreira', line: 'Av. da República, 900, Piso 5', city: 'Lisboa, 1050-055', phone: '+351 912 345 678', isDefault: false },
