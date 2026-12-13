@@ -107,7 +107,7 @@ export function CatalogPage() {
           <button
             onClick={() => setCat('')}
             className={cn(
-              'rounded-lg px-3 py-1.5 text-left text-sm transition-colors',
+              'rounded-lg px-4 py-2 text-left text-sm transition-colors',
               !cat ? 'bg-primary-50 font-semibold text-primary-700' : 'text-neutral-600 hover:bg-neutral-100',
             )}
           >
@@ -118,7 +118,7 @@ export function CatalogPage() {
               key={c.slug}
               onClick={() => setCat(c.slug)}
               className={cn(
-                'rounded-lg px-3 py-1.5 text-left text-sm transition-colors',
+                'rounded-lg px-4 py-2 text-left text-sm transition-colors',
                 cat === c.slug
                   ? 'bg-primary-50 font-semibold text-primary-700'
                   : 'text-neutral-600 hover:bg-neutral-100',
@@ -155,7 +155,7 @@ export function CatalogPage() {
               key={r}
               onClick={() => setMinRating(r)}
               className={cn(
-                'rounded-lg px-3 py-1.5 text-left text-sm transition-colors',
+                'rounded-lg px-4 py-2 text-left text-sm transition-colors',
                 minRating === r
                   ? 'bg-primary-50 font-semibold text-primary-700'
                   : 'text-neutral-600 hover:bg-neutral-100',
@@ -203,7 +203,7 @@ export function CatalogPage() {
           <div className="mb-4 flex items-center justify-between gap-3">
             <button
               onClick={() => setFiltersOpen(true)}
-              className="flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3.5 py-2 text-sm font-semibold text-neutral-700 lg:hidden"
+              className="flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-4.5 py-2 text-sm font-semibold text-neutral-700 lg:hidden"
             >
               <SlidersHorizontal className="h-4 w-4" /> Filtros
               {hasFilters && <span className="h-2 w-2 rounded-full bg-primary-600" />}
@@ -275,7 +275,7 @@ export function CatalogPage() {
                   >
                     Anterior
                   </button>
-                  <span className="px-3 text-sm text-neutral-600">
+                  <span className="px-4 text-sm text-neutral-600">
                     Página {meta.current_page} de {meta.last_page}
                   </span>
                   <button

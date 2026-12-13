@@ -43,7 +43,7 @@ export function AccountShell({ section, children }: { section: string; children:
                 key={n.id}
                 onClick={() => navigate(n.to)}
                 className={cn(
-                  'flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors',
+                  'flex shrink-0 items-center gap-2.5 rounded-lg px-4 py-2 text-sm transition-colors',
                   section === n.id
                     ? 'bg-primary-50 font-semibold text-primary-700'
                     : 'text-neutral-600 hover:bg-neutral-50',
@@ -186,7 +186,7 @@ export function AccountPage() {
                   <p className="text-sm font-bold">{o.id}</p>
                   <p className="text-xs text-neutral-400">{formatDate(o.date)} · {o.items.length} artigos</p>
                 </div>
-                <span className={cn('rounded-full px-3 py-1 text-xs font-semibold', statusStyles[o.status])}>{o.status}</span>
+                <span className={cn('rounded-full px-4 py-1 text-xs font-semibold', statusStyles[o.status])}>{o.status}</span>
                 <span className="text-sm font-bold text-primary-700">{formatPrice(o.total)}</span>
               </article>
             ))}
@@ -248,7 +248,7 @@ export function AccountOrdersPage() {
                   <p className="text-sm font-bold">{o.id}</p>
                   <p className="text-xs text-neutral-400">{formatDate(o.date)}</p>
                 </div>
-                <span className={cn('rounded-full px-3 py-1 text-xs font-semibold', statusStyles[o.status])}>
+                <span className={cn('rounded-full px-4 py-1 text-xs font-semibold', statusStyles[o.status])}>
                   {o.status}
                 </span>
               </div>
@@ -258,7 +258,7 @@ export function AccountOrdersPage() {
                     {it.name ? (
                       <span>
                         <span className="block max-w-48 truncate text-xs font-medium">{it.name}</span>
-                        <span className="text-[11px] text-neutral-400">x{it.quantity} · {formatPrice(it.price)}</span>
+                        <span className="text-xs text-neutral-400">x{it.quantity} · {formatPrice(it.price)}</span>
                       </span>
                     ) : (
                       <span className="text-xs text-neutral-400">{it.productId} × {it.quantity}</span>
@@ -272,7 +272,7 @@ export function AccountOrdersPage() {
                 </span>
                 <button
                   onClick={() => navigate('/produtos')}
-                  className="rounded-full border border-neutral-200 px-4 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50"
+                  className="rounded-full border border-neutral-200 px-4 py-2 text-xs font-semibold text-neutral-600 hover:bg-neutral-50"
                 >
                   Voltar a comprar
                 </button>
@@ -328,7 +328,7 @@ export function AccountSettingsPage() {
           <p className="text-sm font-semibold">{user?.name}</p>
           <p className="text-xs text-neutral-500">{user?.email}</p>
           {user && !user.email_verified && (
-            <p className="mt-2 rounded-lg bg-accent-50 px-3 py-2 text-xs text-accent-600">
+            <p className="mt-2 rounded-lg bg-accent-50 px-4 py-2 text-xs text-accent-600">
               O teu email ainda não está confirmado. Verifica a caixa de entrada.
             </p>
           )}

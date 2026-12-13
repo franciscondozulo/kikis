@@ -252,7 +252,7 @@ export function SellerPage() {
               ].map(([v, l]) => (
                 <div key={l} className="rounded-xl bg-white/10 p-3">
                   <p className="text-lg font-extrabold">{v}</p>
-                  <p className="text-[11px] text-neutral-300">{l}</p>
+                  <p className="text-xs text-neutral-300">{l}</p>
                 </div>
               ))}
             </div>

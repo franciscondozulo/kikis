@@ -194,7 +194,7 @@ export function CheckoutPage() {
                 </button>
               ))}
             </div>
-            <p className="mt-3 rounded-lg bg-neutral-50 px-3 py-2 text-xs text-neutral-500">
+            <p className="mt-3 rounded-lg bg-neutral-50 px-4 py-2 text-xs text-neutral-500">
               Os pagamentos são processados offline, na entrega ou por transferência. Pagamentos online chegarão numa fase futura.
             </p>
           </section>
@@ -216,7 +216,7 @@ export function CheckoutPage() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-xs font-medium">{p.name}</span>
-                    {item.variant && <span className="block text-[11px] text-neutral-400">{item.variant}</span>}
+                    {item.variant && <span className="block text-xs text-neutral-400">{item.variant}</span>}
                   </span>
                   <span className="text-xs font-bold">{formatPrice(p.price * item.quantity)}</span>
                 </li>

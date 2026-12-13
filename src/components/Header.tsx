@@ -70,7 +70,7 @@ function AccountDropdown() {
         <ChevronDown className="h-3.5 w-3.5" />
       </button>
       {open && (
-        <div className="absolute right-0 z-40 mt-2 w-56 animate-fade-in overflow-hidden rounded-xl border border-neutral-200 bg-white py-1.5 shadow-xl shadow-neutral-200/70">
+        <div className="absolute right-0 z-40 mt-2 w-56 animate-fade-in overflow-hidden rounded-xl border border-neutral-200 bg-white py-2 shadow-xl shadow-neutral-200/70">
           <div className="border-b border-neutral-100 px-4 py-2.5">
             <p className="text-sm font-semibold">Maria Ferreira</p>
             <p className="text-xs text-neutral-400">maria.silva@email.pt</p>
@@ -88,7 +88,7 @@ function AccountDropdown() {
               {label}
             </button>
           ))}
-          <div className="border-t border-neutral-100 pt-1">
+          <div className="border-t border-neutral-100 pt-2">
             <button className="flex w-full items-center gap-2.5 px-4 py-2 text-sm text-neutral-700 transition-colors hover:bg-neutral-50">
               <LogOut className="h-4 w-4 text-neutral-400" />
               Sair
@@ -157,13 +157,13 @@ export function Header() {
 
       <div className="border-t border-neutral-100 bg-white">
         <div className="mx-auto max-w-7xl px-4">
-          <div className="hidden items-center gap-1 overflow-x-auto py-1.5 text-sm lg:flex">
+          <div className="hidden items-center gap-1 overflow-x-auto py-2 text-sm lg:flex">
             {categories.map((c) => (
               <button
                 key={c.slug}
                 onClick={() => navigate(`/produtos?cat=${c.slug}`)}
                 className={cn(
-                  'whitespace-nowrap rounded-full px-3 py-1.5 font-medium transition-colors',
+                  'whitespace-nowrap rounded-full px-4 py-2 font-medium transition-colors',
                   path === `/produtos?cat=${c.slug}`
                     ? 'bg-primary-50 text-primary-700'
                     : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900',
@@ -172,7 +172,7 @@ export function Header() {
                 {c.name}
               </button>
             ))}
-            <span className="ml-auto whitespace-nowrap rounded-full bg-accent-50 px-3 py-1.5 text-xs font-semibold text-accent-600">
+            <span className="ml-auto whitespace-nowrap rounded-full bg-accent-50 px-4 py-2 text-xs font-semibold text-accent-600">
               Campanha de Inverno — até 40% de desconto
             </span>
           </div>
@@ -187,7 +187,7 @@ export function Header() {
                       setMobileOpen(false);
                       navigate(`/produtos?cat=${c.slug}`);
                     }}
-                    className="rounded-lg bg-neutral-100 px-3 py-2 text-sm font-medium text-neutral-700 active:bg-neutral-200"
+                    className="rounded-lg bg-neutral-100 px-4 py-2 text-sm font-medium text-neutral-700 active:bg-neutral-200"
                   >
                     {c.name}
                   </button>
@@ -218,7 +218,7 @@ export function Header() {
         </div>
       </div>
 
-      <div className="flex items-center gap-1.5 border-t border-neutral-100 px-4 py-1.5 text-xs text-neutral-500">
+      <div className="flex items-center gap-1.5 border-t border-neutral-100 px-4 py-2 text-xs text-neutral-500">
         <MapPin className="h-3.5 w-3.5" />
         Entregar em <span className="font-semibold text-neutral-700">Angola</span>
       </div>

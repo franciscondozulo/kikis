@@ -220,7 +220,7 @@ export function ProductPage() {
               <Truck className="h-4 w-4 shrink-0 text-primary-600" />
               <span>
                 <span className="block font-semibold">
-                  {product.freeShipping ? 'Portes grátis' : 'Portes à parte'}
+                  {product.freeShipping ? 'Frete grátis' : 'Portes à parte'}
                 </span>
                 <span className="text-xs text-neutral-500">Entrega estimada: 3-5 dias úteis</span>
               </span>

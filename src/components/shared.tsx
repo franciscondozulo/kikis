@@ -29,7 +29,7 @@ export function DiscountBadge({ product }: { product: Product }) {
   const pct = discountPercent(product.price, product.oldPrice);
   if (!pct) return null;
   return (
-    <span className="inline-flex items-center rounded bg-error-100 px-1.5 py-0.5 text-[11px] font-semibold text-error-700">
+    <span className="inline-flex items-center rounded bg-error-100 px-1.5 py-0.5 text-xs font-semibold text-error-700">
       −{pct}%
     </span>
   );
@@ -38,8 +38,8 @@ export function DiscountBadge({ product }: { product: Product }) {
 export function FreeShippingBadge({ show }: { show: boolean }) {
   if (!show) return null;
   return (
-    <span className="inline-flex items-center rounded bg-primary-50 px-1.5 py-0.5 text-[11px] font-semibold text-primary-700">
-      Portes grátis
+    <span className="inline-flex items-center rounded bg-primary-50 px-4 py-2 text-xs font-semibold text-primary-700">
+      Frete grátis
     </span>
   );
 }
@@ -47,18 +47,18 @@ export function FreeShippingBadge({ show }: { show: boolean }) {
 export function StockBadge({ stock }: { stock: number }) {
   if (stock === 0)
     return (
-      <span className="inline-flex items-center rounded bg-neutral-100 px-1.5 py-0.5 text-[11px] font-semibold text-neutral-500">
+      <span className="inline-flex items-center rounded bg-neutral-100 px-1.5 py-0.5 text-xs font-semibold text-neutral-500">
         Esgotado
       </span>
     );
   if (stock <= 20)
     return (
-      <span className="inline-flex items-center rounded bg-warning-100 px-1.5 py-0.5 text-[11px] font-semibold text-warning-700">
+      <span className="inline-flex items-center rounded bg-warning-100 px-1.5 py-0.5 text-xs font-semibold text-warning-700">
         Últimas {stock} unidades
       </span>
     );
   return (
-    <span className="inline-flex items-center rounded bg-primary-50 px-1.5 py-0.5 text-[11px] font-semibold text-primary-700">
+    <span className="inline-flex items-center rounded bg-primary-50 px-1.5 py-0.5 text-xs font-semibold text-primary-700">
       Em stock
     </span>
   );

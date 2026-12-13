@@ -44,7 +44,7 @@ export function CartPage() {
         <div className="space-y-3">
           {missing > 0 && (
             <div className="rounded-xl border border-accent-200 bg-accent-50 px-4 py-3 text-sm text-accent-600">
-              Adiciona mais {formatPrice(missing)} para teres <strong>portes grátis</strong>.
+              Adiciona mais {formatPrice(missing)} para teres <strong>Frete grátis</strong>.
             </div>
           )}
           {cart.map((item) => {
@@ -67,7 +67,7 @@ export function CartPage() {
                   </button>
                   {item.variant && <p className="mt-0.5 text-xs text-neutral-500">{item.variant}</p>}
                   <p className="mt-0.5 text-xs text-neutral-400">
-                    {p.freeShipping ? 'Portes grátis' : `Portes ${formatPrice(3.5)}`}
+                    {p.freeShipping ? 'Frete grátis' : `Portes ${formatPrice(3.5)}`}
                   </p>
                   <div className="mt-auto flex items-center justify-between gap-3 pt-2">
                     <div className="flex items-center rounded-lg border border-neutral-200">
