@@ -14,6 +14,7 @@ import {
   AccountWishlistPage,
 } from '@/pages/AccountPage';
 import { SellerPage } from '@/pages/SellerPage';
+import { CourierPage } from '@/pages/CourierPage';
 import { StoreProvider } from '@/store/StoreContext';
 import {
   LoginPage,
@@ -57,6 +58,7 @@ export default function App() {
               <Route path="/conta/favoritos" element={<AccountWishlistPage />} />
               <Route path="/conta/definicoes" element={<AccountSettingsPage />} />
               <Route path="/vendedor" element={<SellerPage />} />
+              <Route path="/entregador" element={<CourierPage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/registo" element={<RegisterPage />} />
               <Route path="/recuperar-password" element={<ForgotPasswordPage />} />

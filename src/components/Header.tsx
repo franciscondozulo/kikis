@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Bike,
   ChevronDown,
   Heart,
   LogOut,
@@ -57,6 +58,7 @@ function AccountDropdown() {
     { label: 'Lista de desejos', icon: Heart, to: '/conta/favoritos' },
     { label: 'Definições', icon: Settings, to: '/conta/definicoes' },
     { label: 'Área do vendedor', icon: Store, to: '/vendedor' },
+    { label: 'Área do estafeta', icon: Bike, to: '/entregador' },
   ];
 
   return (

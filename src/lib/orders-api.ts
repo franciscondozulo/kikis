@@ -17,7 +17,20 @@ export const placeOrder = async (input: { payment_method: PaymentMethod; address
 export const fetchOrders = async (page = 1) => { const response = await api<OrderPage>(`/me/orders?page=${page}`); return { ...response, data: response.data.map(fromApi) }; };
 export const fetchOrder = async (number: string) => fromApi((await api<{ data: ApiOrder }>(`/me/orders/${encodeURIComponent(number)}`)).data);
 export const cancelOrder = async (number: string) => fromApi((await api<{ data: ApiOrder }>(`/me/orders/${encodeURIComponent(number)}/cancel`, { method: 'POST' })).data);
-export const fetchCourierDeliveries = async (scope: 'available' | 'mine') => (await api<{ data: unknown[] }>(`/courier/deliveries?scope=${scope}`)).data;
+export type DeliveryStatus = 'awaiting_courier' | 'assigned' | 'in_transit' | 'delivered' | 'cancelled';
+export type StopStatus = 'pending' | 'picked_up' | 'delivered' | 'cancelled';
+export type CourierDelivery = {
+  number: string;
+  status: DeliveryStatus;
+  assigned_at: string | null;
+  delivered_at: string | null;
+  attempts_left: number;
+  locked: boolean;
+  payment: { method: PaymentMethod; status: string; amount: { amount: number; currency: string } } | null;
+  destination: { recipient_name?: string; phone?: string; street?: string; neighbourhood?: string | null; reference?: string | null; province: string | null; municipality: string | null };
+  stops: { id: string; status: StopStatus; store: { name: string; phone: string | null; pickup_address: string | null; pickup_reference: string | null }; items: { name: string; quantity: number }[] }[];
+};
+export const fetchCourierDeliveries = async (scope: 'available' | 'mine') => (await api<{ data: CourierDelivery[] }>(`/courier/deliveries?scope=${scope}`)).data;
 export const claimDelivery = (number: string) => api(`/courier/deliveries/${encodeURIComponent(number)}/claim`, { method: 'POST' });
 export const pickupStop = (number: string, stopId: string) => api(`/courier/deliveries/${encodeURIComponent(number)}/pickups/${encodeURIComponent(stopId)}`, { method: 'POST' });
 export const confirmDelivery = (number: string, code: string) => api(`/courier/deliveries/${encodeURIComponent(number)}/confirm`, { method: 'POST', body: { code } });
