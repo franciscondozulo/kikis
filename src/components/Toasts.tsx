@@ -1,6 +1,5 @@
 import { CheckCircle2, Info, XCircle } from 'lucide-react';
 import { useStore } from '@/store/StoreContext';
-import { cn } from '@/lib/format';
 
 export function ToastContainer() {
   const { toasts, dismissToast } = useStore();

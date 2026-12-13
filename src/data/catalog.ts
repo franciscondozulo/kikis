@@ -1,4 +1,4 @@
-import type { Address, Category, Order, Product, Review, Seller } from '@/types';
+import type { Address, Category, Product, Review, Seller } from '@/types';
 
 export const categories: Category[] = [
   { id: 'eletronicos', name: 'Eletrónica' },

@@ -13,7 +13,7 @@ export const fetchAddresses = async () => (await api<{ data: ApiAddress[] }>('/m
 export const createAddress = async (input: AddressInput) => (await api<{ data: ApiAddress }>('/me/addresses', { method: 'POST', body: input })).data;
 export const updateAddress = async (id: string, input: AddressInput) => (await api<{ data: ApiAddress }>(`/me/addresses/${id}`, { method: 'PUT', body: input })).data;
 export const deleteAddress = (id: string) => api(`/me/addresses/${id}`, { method: 'DELETE' });
-export const placeOrder = async (input: { payment_method: PaymentMethod; address_id?: string; address?: AddressInput; save_address?: boolean }, idempotencyKey: string) => (await api<{ data: ApiOrder }>('/checkout', { method: 'POST', body: input, headers: { 'Idempotency-Key': idempotencyKey } })).data;
+export const placeOrder = async (input: { payment_method: PaymentMethod; address_id?: string; address?: AddressInput; save_address?: boolean }, idempotencyKey: string) => fromApi((await api<{ data: ApiOrder }>('/checkout', { method: 'POST', body: input, headers: { 'Idempotency-Key': idempotencyKey } })).data);
 export const fetchOrders = async (page = 1) => { const response = await api<OrderPage>(`/me/orders?page=${page}`); return { ...response, data: response.data.map(fromApi) }; };
 export const fetchOrder = async (number: string) => fromApi((await api<{ data: ApiOrder }>(`/me/orders/${encodeURIComponent(number)}`)).data);
 export const cancelOrder = async (number: string) => fromApi((await api<{ data: ApiOrder }>(`/me/orders/${encodeURIComponent(number)}/cancel`, { method: 'POST' })).data);

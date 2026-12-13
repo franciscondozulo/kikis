@@ -13,13 +13,12 @@ import {
   Zap,
 } from 'lucide-react';
 import { useProduct, useRelatedProducts, toProduct, isNotFound } from '@/lib/catalog-api';
-import type { Product } from '@/types';
 import { useParams } from 'react-router-dom';
 import { useStore } from '@/store/StoreContext';
 import { useRouter } from '@/router';
 import { useCategoryList } from '@/hooks/useCategoryList';
 import { cn, formatPrice } from '@/lib/format';
-import { DiscountBadge, FreeShippingBadge, Price, Rating, StockBadge } from '@/components/shared';
+import { DiscountBadge, Price, Rating, StockBadge } from '@/components/shared';
 import { ProductCard } from '@/components/ProductCard';
 
 export function ProductPage() {
