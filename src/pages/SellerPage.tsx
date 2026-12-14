@@ -1,45 +1,177 @@
 import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowRight,
+  AlertTriangle,
   BarChart3,
+  CheckCircle2,
   DollarSign,
   LayoutDashboard,
+  Loader2,
+  Package,
   Plus,
   Star,
   Store as StoreIcon,
   Truck,
-  TrendingUp,
 } from 'lucide-react';
-import { products } from '@/data/catalog';
-import { useStore } from '@/store/StoreContext';
+import { useAuth } from '@/lib/auth';
 import { useRouter } from '@/router';
-import { cn, formatCompact, formatDate, formatPrice } from '@/lib/format';
+import { useStore } from '@/store/StoreContext';
+import { cn, formatPrice, formatDate } from '@/lib/format';
+import {
+  adjustSellerStock,
+  fetchSellerDashboard,
+  fetchSellerOrders,
+  fetchSellerProducts,
+  fetchSellerStores,
+  updateSellerOrderStatus,
+  type SellerOrder,
+} from '@/lib/seller-api';
 import { StockBadge } from '@/components/shared';
 
 type Tab = 'resumo' | 'produtos' | 'encomendas' | 'loja';
 
-const sellerProducts = products.filter((p) => p.sellerId === 's1');
-const revenue = 12480.4;
-const revenueChange = '+12,4%';
+const orderStatusLabels: Record<SellerOrder['status'], string> = {
+  pending: 'Pendente',
+  picked_up: 'Recolhido',
+  delivered: 'Entregue',
+  cancelled: 'Cancelado',
+};
 
-const sellerOrders = [
-  { id: 'SG-2026-1098', client: 'João P.', date: '2026-12-04', total: 534.8, status: 'Enviado', items: 2 },
-  { id: 'SG-2026-1091', client: 'Rita G.', date: '2026-12-02', total: 89.9, status: 'Entregue', items: 1 },
-  { id: 'SG-2026-1085', client: 'Marcos T.', date: '2026-11-30', total: 34.9, status: 'Entregue', items: 1 },
-  { id: 'SG-2026-1079', client: 'Cláudia R.', date: '2026-11-27', total: 384.0, status: 'Cancelado', items: 1 },
-  { id: 'SG-2026-1071', client: 'Ana S.', date: '2026-11-24', total: 179.8, status: 'Entregue', items: 2 },
-];
-
-const orderStatusStyles: Record<string, string> = {
-  Enviado: 'bg-accent-50 text-accent-600',
-  Entregue: 'bg-primary-50 text-primary-700',
-  Cancelado: 'bg-error-50 text-error-600',
+const orderStatusStyles: Record<SellerOrder['status'], string> = {
+  pending: 'bg-accent-50 text-accent-600',
+  picked_up: 'bg-primary-50 text-primary-700',
+  delivered: 'bg-primary-50 text-primary-700',
+  cancelled: 'bg-error-50 text-error-600',
 };
 
 export function SellerPage() {
-  const [tab, setTab] = useState<Tab>('resumo');
+  const { status: authStatus, user } = useAuth();
   const { notify } = useStore();
-  const { navigate } = useRouter();
+  const queryClient = useQueryClient();
+  const [tab, setTab] = useState<Tab>('resumo');
+
+  const storesQuery = useQuery({
+    queryKey: ['seller-stores'],
+    queryFn: fetchSellerStores,
+    enabled: authStatus === 'authenticated',
+    retry: false,
+  });
+  const store = storesQuery.data?.[0];
+
+  if (authStatus === 'loading') {
+    return (
+      <div className="flex justify-center py-24">
+        <Loader2 className="h-6 w-6 animate-spin text-primary-600" />
+      </div>
+    );
+  }
+
+  if (authStatus === 'guest') {
+    return (
+      <div className="mx-auto flex max-w-7xl flex-col items-center gap-4 px-4 py-24 text-center">
+        <span className="flex h-20 w-20 items-center justify-center rounded-full bg-primary-50">
+          <StoreIcon className="h-9 w-9 text-primary-600" />
+        </span>
+        <h1 className="text-2xl font-bold">Área do vendedor</h1>
+        <p className="max-w-sm text-neutral-500">
+          Entra na tua conta para gerir a tua loja, produtos e encomendas.
+        </p>
+        <a
+          href="/login"
+          className="mt-2 rounded-full bg-primary-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-primary-700"
+        >
+          Entrar
+        </a>
+      </div>
+    );
+  }
+
+  if (storesQuery.isPending) {
+    return (
+      <div className="flex justify-center py-24">
+        <Loader2 className="h-6 w-6 animate-spin text-primary-600" />
+      </div>
+    );
+  }
+
+  if (storesQuery.isError || !store) {
+    return (
+      <div className="mx-auto flex max-w-7xl flex-col items-center gap-4 px-4 py-24 text-center">
+        <span className="flex h-20 w-20 items-center justify-center rounded-full bg-accent-50">
+          <AlertTriangle className="h-9 w-9 text-accent-600" />
+        </span>
+        <h1 className="text-2xl font-bold">Ainda não tens uma loja</h1>
+        <p className="max-w-sm text-neutral-500">
+          A área do vendedor fica disponível quando a tua conta for associada a uma loja do marketplace.
+        </p>
+        <a href="/conta" className="mt-2 rounded-full bg-primary-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-primary-700">
+          Voltar à minha conta
+        </a>
+      </div>
+    );
+  }
+
+  return <SellerPanel storeId={store.id} userName={user?.name ?? store.name} tab={tab} setTab={setTab} storesError={storesQuery.isError} onRetry={() => void storesQuery.refetch()} queryClient={queryClient} notify={notify} />;
+}
+
+function SellerPanel({
+  storeId,
+  userName,
+  tab,
+  setTab,
+  storesError,
+  onRetry,
+  queryClient,
+  notify,
+}: {
+  storeId: string;
+  userName: string;
+  tab: Tab;
+  setTab: (tab: Tab) => void;
+  storesError: boolean;
+  onRetry: () => void;
+  queryClient: ReturnType<typeof useQueryClient>;
+  notify: (message: string, type?: 'success' | 'error' | 'info') => void;
+}) {
+  const dashboardQuery = useQuery({
+    queryKey: ['seller-dashboard', storeId],
+    queryFn: () => fetchSellerDashboard(storeId),
+    retry: false,
+  });
+  const productsQuery = useQuery({
+    queryKey: ['seller-products', storeId],
+    queryFn: () => fetchSellerProducts(storeId),
+    retry: false,
+    enabled: tab === 'produtos',
+  });
+  const ordersQuery = useQuery({
+    queryKey: ['seller-orders', storeId],
+    queryFn: () => fetchSellerOrders(storeId),
+    retry: false,
+    enabled: tab === 'encomendas',
+  });
+
+  const invalidate = (key: string) => () => queryClient.invalidateQueries({ queryKey: [key, storeId] });
+
+  const orderStatusMutation = useMutation({
+    mutationFn: ({ orderId, status }: { orderId: string; status: SellerOrder['status'] }) =>
+      updateSellerOrderStatus(storeId, orderId, status),
+    onSuccess: () => {
+      notify('Estado da encomenda actualizado');
+      invalidate('seller-orders')();
+    },
+    onError: () => notify('Não foi possível actualizar o estado. Tenta novamente.', 'error'),
+  });
+
+  const stockMutation = useMutation({
+    mutationFn: ({ productId, delta }: { productId: string; delta: number }) =>
+      adjustSellerStock(storeId, productId, delta, 'manual'),
+    onSuccess: () => {
+      notify('Stock actualizado');
+      invalidate('seller-products')();
+    },
+    onError: () => notify('Não foi possível ajustar o stock. Tenta novamente.', 'error'),
+  });
 
   const tabs: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
     { id: 'resumo', label: 'Resumo', icon: LayoutDashboard },
@@ -48,26 +180,23 @@ export function SellerPage() {
     { id: 'loja', label: 'A minha loja', icon: StoreIcon },
   ];
 
+  const dashboard = dashboardQuery.data;
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-6">
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-neutral-900 p-6 text-white">
         <div className="flex items-center gap-4">
           <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-600 font-extrabold">
-            TP
+            {userName.slice(0, 2).toUpperCase()}
           </span>
           <div>
-            <h1 className="text-xl font-extrabold">TechPrime Store</h1>
+            <h1 className="text-xl font-extrabold">{dashboard?.store.name ?? 'A minha loja'}</h1>
             <p className="flex items-center gap-1.5 text-sm text-neutral-300">
-              <Star className="h-3.5 w-3.5 fill-accent-400 text-accent-400" /> 4,8 · 12.480 seguidores · Desde 2021
+              <Star className="h-3.5 w-3.5 fill-accent-400 text-accent-400" />
+              {dashboard ? `${dashboard.today.orders} encomendas hoje · ${formatPrice(dashboard.today.revenue)}` : 'A carregar resumo...'}
             </p>
           </div>
         </div>
-        <button
-          onClick={() => notify('Publicação de produtos disponível após ativação do backend — demonstração', 'info')}
-          className="flex items-center gap-2 rounded-full bg-primary-600 px-5 py-2.5 text-sm font-bold transition-colors hover:bg-primary-500"
-        >
-          <Plus className="h-4 w-4" /> Publicar produto
-        </button>
       </div>
 
       <nav className="mt-5 flex gap-1 overflow-x-auto border-b border-neutral-200">
@@ -88,183 +217,278 @@ export function SellerPage() {
         ))}
       </nav>
 
-      {tab === 'resumo' && (
-        <div className="mt-6 space-y-6">
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {[
-              { label: 'Vendas (mês)', value: formatPrice(revenue), change: revenueChange, icon: DollarSign, up: true },
-              { label: 'Encomendas', value: '146', change: '+8,1%', icon: Truck, up: true },
-              { label: 'Produtos ativos', value: String(sellerProducts.length), change: '+1', icon: BarChart3, up: true },
-              { label: 'Avaliação média', value: '4,8', change: '+0,1', icon: Star, up: true },
-            ].map((s) => (
-              <div key={s.label} className="rounded-2xl border border-neutral-200 bg-white p-4">
-                <div className="flex items-center justify-between">
-                  <span className="rounded-lg bg-primary-50 p-2 text-primary-700">
-                    <s.icon className="h-4 w-4" />
-                  </span>
-                  <span className="flex items-center gap-1 text-xs font-semibold text-primary-700">
-                    <TrendingUp className="h-3 w-3" /> {s.change}
-                  </span>
+      {storesError || dashboardQuery.isError ? (
+        <div className="mt-6 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-error-200 bg-error-50/40 py-16 text-center">
+          <p className="text-neutral-500">Não foi possível carregar os dados da loja.</p>
+          <button
+            onClick={onRetry}
+            className="rounded-full bg-primary-600 px-5 py-2 text-sm font-semibold text-white hover:bg-primary-700"
+          >
+            Tentar novamente
+          </button>
+        </div>
+      ) : (
+        <>
+          {tab === 'resumo' && (
+            <div className="mt-6 space-y-6">
+              {dashboardQuery.isPending ? (
+                <div className="flex items-center gap-2 py-16 text-sm text-neutral-400">
+                  <Loader2 className="h-4 w-4 animate-spin" /> A carregar resumo...
                 </div>
-                <p className="mt-3 text-xl font-extrabold sm:text-2xl">{s.value}</p>
-                <p className="text-xs text-neutral-500">{s.label}</p>
-              </div>
-            ))}
-          </div>
-
-          <div className="grid gap-4 lg:grid-cols-2">
-            <section className="rounded-2xl border border-neutral-200 bg-white p-5">
-              <h2 className="text-base font-bold">Vendas dos últimos 7 dias</h2>
-              <div className="mt-4 flex h-40 items-end gap-2">
-                {[35, 55, 40, 70, 62, 90, 78].map((h, i) => (
-                  <div key={i} className="flex flex-1 flex-col items-center gap-1.5">
-                    <div
-                      className="w-full rounded-t-md bg-primary-600/90 transition-all hover:bg-primary-500"
-                      style={{ height: `${h}%` }}
-                    />
-                    <span className="text-[10px] text-neutral-400">
-                      {['S', 'T', 'Q', 'Q', 'S', 'S', 'D'][i]}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            <section className="rounded-2xl border border-neutral-200 bg-white p-5">
-              <h2 className="mb-3 text-base font-bold">Produtos mais vendidos</h2>
-              <ul className="space-y-2.5">
-                {sellerProducts.slice(0, 4).map((p, i) => (
-                  <li key={p.id} className="flex items-center gap-3">
-                    <span className="text-sm font-bold text-neutral-300">#{i + 1}</span>
-                    <img src={p.images[0]} alt="" className="h-10 w-10 rounded-lg object-cover" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">{p.name}</span>
-                      <span className="text-xs text-neutral-400">{formatCompact(p.sold)} vendidos</span>
-                    </span>
-                    <span className="text-sm font-bold">{formatPrice(p.price)}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          </div>
-        </div>
-      )}
-
-      {tab === 'produtos' && (
-        <div className="mt-6 overflow-hidden rounded-2xl border border-neutral-200 bg-white">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-160 text-left text-sm">
-              <thead className="border-b border-neutral-200 bg-neutral-50 text-xs uppercase tracking-wide text-neutral-500">
-                <tr>
-                  <th className="px-4 py-3 font-semibold">Produto</th>
-                  <th className="px-4 py-3 font-semibold">Preço</th>
-                  <th className="px-4 py-3 font-semibold">Vendidos</th>
-                  <th className="px-4 py-3 font-semibold">Stock</th>
-                  <th className="px-4 py-3 font-semibold">Avaliação</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sellerProducts.map((p) => (
-                  <tr key={p.id} className="border-b border-neutral-100 transition-colors hover:bg-neutral-50">
-                    <td className="px-4 py-3">
-                      <button onClick={() => navigate(`/produto/${p.id}`)} className="flex items-center gap-3 text-left">
-                        <img src={p.images[0]} alt="" className="h-10 w-10 rounded-lg object-cover" />
-                        <span className="max-w-72 truncate font-medium">{p.name}</span>
-                      </button>
-                    </td>
-                    <td className="px-4 py-3 font-semibold">{formatPrice(p.price)}</td>
-                    <td className="px-4 py-3 text-neutral-600">{formatCompact(p.sold)}</td>
-                    <td className="px-4 py-3"><StockBadge stock={p.stock} /></td>
-                    <td className="px-4 py-3">{p.rating.toFixed(1)} ★</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {tab === 'encomendas' && (
-        <div className="mt-6 overflow-hidden rounded-2xl border border-neutral-200 bg-white">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-160 text-left text-sm">
-              <thead className="border-b border-neutral-200 bg-neutral-50 text-xs uppercase tracking-wide text-neutral-500">
-                <tr>
-                  <th className="px-4 py-3 font-semibold">Encomenda</th>
-                  <th className="px-4 py-3 font-semibold">Cliente</th>
-                  <th className="px-4 py-3 font-semibold">Data</th>
-                  <th className="px-4 py-3 font-semibold">Artigos</th>
-                  <th className="px-4 py-3 font-semibold">Total</th>
-                  <th className="px-4 py-3 font-semibold">Estado</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sellerOrders.map((o) => (
-                  <tr key={o.id} className="border-b border-neutral-100 transition-colors hover:bg-neutral-50">
-                    <td className="px-4 py-3 font-semibold">{o.id}</td>
-                    <td className="px-4 py-3">{o.client}</td>
-                    <td className="px-4 py-3 text-neutral-500">{formatDate(o.date)}</td>
-                    <td className="px-4 py-3 text-neutral-600">{o.items}</td>
-                    <td className="px-4 py-3 font-semibold">{formatPrice(o.total)}</td>
-                    <td className="px-4 py-3">
-                      <span className={cn('rounded-full px-2.5 py-1 text-xs font-semibold', orderStatusStyles[o.status])}>
-                        {o.status}
+              ) : dashboard ? (
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                  {[
+                    { label: 'Encomendas (hoje)', value: String(dashboard.today.orders), icon: Truck },
+                    { label: 'Receita (hoje)', value: formatPrice(dashboard.today.revenue), icon: DollarSign },
+                    { label: 'Encomendas pendentes', value: String(dashboard.pending), icon: Package },
+                    { label: 'Produtos activos', value: String(dashboard.active_products), icon: BarChart3 },
+                  ].map((s) => (
+                    <div key={s.label} className="rounded-2xl border border-neutral-200 bg-white p-4">
+                      <span className="inline-flex rounded-lg bg-primary-50 p-2 text-primary-700">
+                        <s.icon className="h-4 w-4" />
                       </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+                      <p className="mt-3 text-xl font-extrabold sm:text-2xl">{s.value}</p>
+                      <p className="text-xs text-neutral-500">{s.label}</p>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          )}
 
-      {tab === 'loja' && (
-        <div className="mt-6 grid gap-4 md:grid-cols-2">
-          <section className="rounded-2xl border border-neutral-200 bg-white p-5">
-            <h2 className="mb-4 text-base font-bold">Informações da loja</h2>
-            <dl className="space-y-3 text-sm">
-              {[
-                ['Nome', 'TechPrime Store'],
-                ['Localização', 'Lisboa, Portugal'],
-                ['Membro desde', '2021'],
-                ['Seguidores', '12.480'],
-              ].map(([k, v]) => (
-                <div key={k} className="flex justify-between gap-4">
-                  <dt className="text-neutral-500">{k}</dt>
-                  <dd className="font-semibold">{v}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-          <section className="flex flex-col items-start justify-between gap-4 rounded-2xl bg-primary-950 p-5 text-white">
-            <div>
-              <h2 className="text-base font-bold">Desempenho da loja</h2>
-              <p className="mt-1 text-sm text-neutral-300">
-                A tua loja está entre as 10% melhores do marketplace em tempo de resposta e satisfação.
-              </p>
-            </div>
-            <div className="grid w-full grid-cols-3 gap-3 text-center">
-              {[
-                ['96%', 'Resposta'],
-                ['4,8', 'Avaliação'],
-                ['98%', 'Entregas a tempo'],
-              ].map(([v, l]) => (
-                <div key={l} className="rounded-xl bg-white/10 p-3">
-                  <p className="text-lg font-extrabold">{v}</p>
-                  <p className="text-xs text-neutral-300">{l}</p>
-                </div>
-              ))}
-            </div>
-            <button
-              onClick={() => navigate('/')}
-              className="flex items-center gap-1.5 text-sm font-semibold text-primary-300"
-            >
-              Ver a loja no marketplace <ArrowRight className="h-4 w-4" />
-            </button>
-          </section>
-        </div>
+          {tab === 'produtos' && (
+            <ProductsTable
+              query={productsQuery}
+              onAdjustStock={(productId, delta) => stockMutation.mutate({ productId, delta })}
+              busy={stockMutation.isPending}
+            />
+          )}
+
+          {tab === 'encomendas' && (
+            <OrdersTable
+              query={ordersQuery}
+              onStatus={(orderId, next) => orderStatusMutation.mutate({ orderId, status: next })}
+              busy={orderStatusMutation.isPending}
+            />
+          )}
+
+          {tab === 'loja' && <StoreInfoCard storeName={dashboard?.store.name ?? ''} storeStatus={dashboard?.store.status ?? ''} />}
+        </>
       )}
+    </div>
+  );
+}
+
+function ProductsTable({
+  query,
+  onAdjustStock,
+  busy,
+}: {
+  query: ReturnType<typeof useQuery<Awaited<ReturnType<typeof fetchSellerProducts>>>>;
+  onAdjustStock: (productId: string, delta: number) => void;
+  busy: boolean;
+}) {
+  const { navigate } = useRouter();
+
+  if (query.isPending) {
+    return (
+      <div className="flex items-center gap-2 py-16 text-sm text-neutral-400">
+        <Loader2 className="h-4 w-4 animate-spin" /> A carregar produtos...
+      </div>
+    );
+  }
+
+  if (query.isError) {
+    return (
+      <div className="mt-6 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-error-200 bg-error-50/40 py-16 text-center">
+        <p className="text-neutral-500">Não foi possível carregar os produtos.</p>
+        <button onClick={() => void query.refetch()} className="rounded-full bg-primary-600 px-5 py-2 text-sm font-semibold text-white hover:bg-primary-700">
+          Tentar novamente
+        </button>
+      </div>
+    );
+  }
+
+  const rows = query.data ?? [];
+  if (rows.length === 0) {
+    return (
+      <div className="mt-6 rounded-2xl border border-dashed border-neutral-300 bg-white py-12 text-center text-sm text-neutral-500">
+        Ainda não tens produtos publicados nesta loja.
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-6 overflow-hidden rounded-2xl border border-neutral-200 bg-white">
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-160 text-left text-sm">
+          <thead className="border-b border-neutral-200 bg-neutral-50 text-xs uppercase tracking-wide text-neutral-500">
+            <tr>
+              <th className="px-4 py-3 font-semibold">Produto</th>
+              <th className="px-4 py-3 font-semibold">Preço</th>
+              <th className="px-4 py-3 font-semibold">Stock</th>
+              <th className="px-4 py-3 font-semibold">Estado</th>
+              <th className="px-4 py-3 font-semibold">Ajustar stock</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((p) => (
+              <tr key={p.id} className="border-b border-neutral-100 transition-colors hover:bg-neutral-50">
+                <td className="px-4 py-3">
+                  <button onClick={() => navigate(`/produto/${p.slug}`)} className="max-w-72 truncate text-left font-medium">
+                    {p.name}
+                  </button>
+                </td>
+                <td className="px-4 py-3 font-semibold">{formatPrice(p.price.amount / 100)}</td>
+                <td className="px-4 py-3"><StockBadge stock={p.stock_total} /></td>
+                <td className="px-4 py-3 capitalize text-neutral-600">{p.status}</td>
+                <td className="px-4 py-3">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={() => onAdjustStock(p.id, -1)}
+                      disabled={busy || p.stock_total === 0}
+                      className="h-7 w-7 rounded-lg border border-neutral-200 font-bold text-neutral-600 hover:bg-neutral-50 disabled:opacity-40"
+                    >
+                      −
+                    </button>
+                    <button
+                      onClick={() => onAdjustStock(p.id, 1)}
+                      disabled={busy}
+                      className="h-7 w-7 rounded-lg border border-neutral-200 font-bold text-neutral-600 hover:bg-neutral-50 disabled:opacity-40"
+                    >
+                      +
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function OrdersTable({
+  query,
+  onStatus,
+  busy,
+}: {
+  query: ReturnType<typeof useQuery<Awaited<ReturnType<typeof fetchSellerOrders>>>>;
+  onStatus: (orderId: string, status: SellerOrder['status']) => void;
+  busy: boolean;
+}) {
+  if (query.isPending) {
+    return (
+      <div className="flex items-center gap-2 py-16 text-sm text-neutral-400">
+        <Loader2 className="h-4 w-4 animate-spin" /> A carregar encomendas...
+      </div>
+    );
+  }
+
+  if (query.isError) {
+    return (
+      <div className="mt-6 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-error-200 bg-error-50/40 py-16 text-center">
+        <p className="text-neutral-500">Não foi possível carregar as encomendas.</p>
+        <button onClick={() => void query.refetch()} className="rounded-full bg-primary-600 px-5 py-2 text-sm font-semibold text-white hover:bg-primary-700">
+          Tentar novamente
+        </button>
+      </div>
+    );
+  }
+
+  const rows = query.data ?? [];
+  if (rows.length === 0) {
+    return (
+      <div className="mt-6 rounded-2xl border border-dashed border-neutral-300 bg-white py-12 text-center text-sm text-neutral-500">
+        Ainda não recebeste encomendas.
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-6 overflow-hidden rounded-2xl border border-neutral-200 bg-white">
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-160 text-left text-sm">
+          <thead className="border-b border-neutral-200 bg-neutral-50 text-xs uppercase tracking-wide text-neutral-500">
+            <tr>
+              <th className="px-4 py-3 font-semibold">Encomenda</th>
+              <th className="px-4 py-3 font-semibold">Data</th>
+              <th className="px-4 py-3 font-semibold">Artigos</th>
+              <th className="px-4 py-3 font-semibold">Total</th>
+              <th className="px-4 py-3 font-semibold">Estado</th>
+              <th className="px-4 py-3 font-semibold">Avançar</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((o) => {
+              const next: SellerOrder['status'] | null =
+                o.status === 'pending' ? 'picked_up' : o.status === 'picked_up' ? 'delivered' : null;
+              return (
+                <tr key={o.public_id} className="border-b border-neutral-100 transition-colors hover:bg-neutral-50">
+                  <td className="px-4 py-3 font-semibold">{o.order?.number ?? o.public_id.slice(0, 8)}</td>
+                  <td className="px-4 py-3 text-neutral-500">{formatDate(o.created_at)}</td>
+                  <td className="px-4 py-3 text-neutral-600">{o.items.reduce((total, item) => total + item.quantity, 0)}</td>
+                  <td className="px-4 py-3 font-semibold">{formatPrice(o.subtotal_amount / 100)}</td>
+                  <td className="px-4 py-3">
+                    <span className={cn('rounded-full px-2.5 py-1 text-xs font-semibold', orderStatusStyles[o.status])}>
+                      {orderStatusLabels[o.status]}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3">
+                    {next ? (
+                      <button
+                        onClick={() => onStatus(o.public_id, next)}
+                        disabled={busy}
+                        className="flex items-center gap-1.5 rounded-full bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-700 disabled:opacity-60"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        {next === 'picked_up' ? 'Marcar recolhido' : 'Marcar entregue'}
+                      </button>
+                    ) : (
+                      <span className="text-xs text-neutral-400">—</span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function StoreInfoCard({ storeName, storeStatus }: { storeName: string; storeStatus: string }) {
+  return (
+    <div className="mt-6 grid gap-4 md:grid-cols-2">
+      <section className="rounded-2xl border border-neutral-200 bg-white p-5">
+        <h2 className="mb-4 text-base font-bold">Informações da loja</h2>
+        <dl className="space-y-3 text-sm">
+          {[
+            ['Nome', storeName],
+            ['Estado', storeStatus === 'active' ? 'Activa' : storeStatus === 'pending' ? 'Pendente de aprovação' : 'Suspensa'],
+          ].map(([k, v]) => (
+            <div key={k} className="flex justify-between gap-4">
+              <dt className="text-neutral-500">{k}</dt>
+              <dd className="font-semibold">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-4 rounded-xl bg-neutral-50 p-3 text-xs text-neutral-500">
+          A edição dos dados da loja (descrição, telefone, morada de recolha) ficará disponível quando o backend
+          indicar os campos editáveis.
+        </p>
+      </section>
+      <section className="flex flex-col items-start justify-between gap-4 rounded-2xl bg-primary-950 p-5 text-white">
+        <div>
+          <h2 className="text-base font-bold">Vender no Kikis</h2>
+          <p className="mt-1 text-sm text-neutral-300">
+            Gerir produtos, acompanhar encomendas e ajustar o stock da tua loja num só lugar.
+          </p>
+        </div>
+        <Plus className="h-8 w-8 text-primary-300" />
+      </section>
     </div>
   );
 }

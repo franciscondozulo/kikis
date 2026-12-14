@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { api, ApiError } from '@/lib/api';
-export type User = { id: string; name: string; email: string; phone: string | null; role: 'customer' | 'courier' | 'support' | 'admin'; email_verified: boolean; locale: string; created_at: string | null };
+export type User = { id: string; name: string; email: string; phone: string | null; role: 'customer' | 'courier' | 'support' | 'admin' | 'seller'; email_verified: boolean; locale: string; created_at: string | null };
 export type RegisterInput = { name: string; email: string; phone?: string; password: string; password_confirmation: string };
 type AuthContextValue = { user: User | null; status: 'loading' | 'authenticated' | 'guest'; login: (input: { email: string; password: string; remember?: boolean }) => Promise<User>; register: (input: RegisterInput) => Promise<User>; logout: () => Promise<void>; updateProfile: (input: { name?: string; phone?: string | null }) => Promise<User>; changePassword: (input: { current_password: string; password: string; password_confirmation: string }) => Promise<void>; resendVerification: () => Promise<void> };
 const AuthContext = createContext<AuthContextValue | null>(null);

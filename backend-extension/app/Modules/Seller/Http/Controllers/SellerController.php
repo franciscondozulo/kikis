@@ -3,6 +3,7 @@
 namespace App\Modules\Seller\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Orders\Models\SellerOrder;
 use App\Modules\Stores\Models\Store;
@@ -25,6 +26,18 @@ final class SellerController extends Controller
         }
 
         return $store;
+    }
+
+    public function stores(Request $request)
+    {
+        $stores = $request->user()->stores()->get();
+
+        return response()->json(['data' => $stores->map(fn (Store $store) => [
+            'id' => $store->public_id,
+            'slug' => $store->slug,
+            'name' => $store->name,
+            'status' => $store->status->value,
+        ])]);
     }
 
     public function dashboard(Request $request)
@@ -89,7 +102,7 @@ final class SellerController extends Controller
         $store = $this->authorizeStore($request, $storePublicId);
 
         $validated = $request->validate([
-            'category_id' => 'required|integer|exists:categories,id',
+            'category' => 'required|string|exists:categories,slug',
             'name' => 'required|string|max:200',
             'description' => 'required|string',
             'brand' => 'nullable|string|max:100',
@@ -102,7 +115,8 @@ final class SellerController extends Controller
         ]);
 
         $product = Product::create([
-            ...$validated,
+            ...collect($validated)->except('category')->all(),
+            'category_id' => Category::where('slug', $validated['category'])->value('id'),
             'store_id' => $store->id,
             'slug' => str()->slug($validated['name']) . '-' . str()->random(6),
             'status' => 'draft',

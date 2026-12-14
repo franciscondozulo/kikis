@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Route;
 
     // ── Vendedor ──────────────────────────────────────────────
     Route::middleware('auth:sanctum')->prefix('seller')->group(function () {
+        Route::get('stores', [SellerController::class, 'stores']);
         Route::get('dashboard', [SellerController::class, 'dashboard']);
         Route::put('stores/{storePublicId}', [SellerController::class, 'updateStore']);
         Route::get('stores/{storePublicId}/products', [SellerController::class, 'products']);

@@ -14,6 +14,7 @@ import {
   AccountWishlistPage,
 } from '@/pages/AccountPage';
 import { SellerPage } from '@/pages/SellerPage';
+import { AdminPage } from '@/pages/AdminPage';
 import { CourierPage } from '@/pages/CourierPage';
 import { StoreProvider } from '@/store/StoreContext';
 import {
@@ -58,6 +59,7 @@ export default function App() {
               <Route path="/conta/favoritos" element={<AccountWishlistPage />} />
               <Route path="/conta/definicoes" element={<AccountSettingsPage />} />
               <Route path="/vendedor" element={<SellerPage />} />
+              <Route path="/administracao" element={<AdminPage />} />
               <Route path="/entregador" element={<CourierPage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/registo" element={<RegisterPage />} />

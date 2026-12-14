@@ -9,12 +9,14 @@ import {
   Package,
   Search,
   Settings,
+  ShieldCheck,
   ShoppingCart,
   Store,
   User,
   X,
 } from 'lucide-react';
 import { useStore } from '@/store/StoreContext';
+import { useAuth } from '@/lib/auth';
 import { useRouter } from '@/router';
 import { useCategoryList } from '@/hooks/useCategoryList';
 import { cn } from '@/lib/format';
@@ -43,6 +45,7 @@ function AccountDropdown() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const { navigate } = useRouter();
+  const { user, status, logout } = useAuth();
 
   useEffect(() => {
     const close = (e: MouseEvent) => {
@@ -57,8 +60,11 @@ function AccountDropdown() {
     { label: 'Encomendas', icon: Package, to: '/conta/encomendas' },
     { label: 'Lista de desejos', icon: Heart, to: '/conta/favoritos' },
     { label: 'Definições', icon: Settings, to: '/conta/definicoes' },
-    { label: 'Área do vendedor', icon: Store, to: '/vendedor' },
-    { label: 'Área do estafeta', icon: Bike, to: '/entregador' },
+    ...(status === 'authenticated' ? [
+      { label: 'Área do vendedor', icon: Store, to: '/vendedor' },
+      ...(user?.role === 'admin' ? [{ label: 'Administração', icon: ShieldCheck, to: '/administracao' }] : []),
+      ...(user?.role === 'courier' ? [{ label: 'Área do estafeta', icon: Bike, to: '/entregador' }] : []),
+    ] : []),
   ];
 
   return (
@@ -74,8 +80,16 @@ function AccountDropdown() {
       {open && (
         <div className="absolute right-0 z-40 mt-2 w-56 animate-fade-in overflow-hidden rounded-xl border border-neutral-200 bg-white py-2 shadow-xl shadow-neutral-200/70">
           <div className="border-b border-neutral-100 px-4 py-2.5">
-            <p className="text-sm font-semibold">Maria Ferreira</p>
-            <p className="text-xs text-neutral-400">maria.silva@email.pt</p>
+            {user ? (
+              <>
+                <p className="text-sm font-semibold">{user.name}</p>
+                <p className="text-xs text-neutral-400">{user.email}</p>
+              </>
+            ) : (
+              <button onClick={() => { setOpen(false); navigate('/login'); }} className="text-sm font-semibold text-primary-700">
+                Entrar ou criar conta
+              </button>
+            )}
           </div>
           {items.map(({ label, icon: Icon, to }) => (
             <button
@@ -91,10 +105,23 @@ function AccountDropdown() {
             </button>
           ))}
           <div className="border-t border-neutral-100 pt-2">
-            <button className="flex w-full items-center gap-2.5 px-4 py-2 text-sm text-neutral-700 transition-colors hover:bg-neutral-50">
-              <LogOut className="h-4 w-4 text-neutral-400" />
-              Sair
-            </button>
+            {user ? (
+              <button
+                onClick={() => { setOpen(false); void logout().then(() => navigate('/')); }}
+                className="flex w-full items-center gap-2.5 px-4 py-2 text-sm text-neutral-700 transition-colors hover:bg-neutral-50"
+              >
+                <LogOut className="h-4 w-4 text-neutral-400" />
+                Sair
+              </button>
+            ) : (
+              <button
+                onClick={() => { setOpen(false); navigate('/login'); }}
+                className="flex w-full items-center gap-2.5 px-4 py-2 text-sm text-neutral-700 transition-colors hover:bg-neutral-50"
+              >
+                <LogOut className="h-4 w-4 text-neutral-400" />
+                Entrar
+              </button>
+            )}
           </div>
         </div>
       )}
