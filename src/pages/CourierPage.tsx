@@ -51,7 +51,6 @@ function DeliveryCard({
   busy: boolean;
 }) {
   const [code, setCode] = useState('');
-  const open = delivery.status === 'assigned' || delivery.status === 'in_transit';
   const canConfirm = delivery.status === 'in_transit' && !delivery.locked && delivery.attempts_left > 0;
 
   return (
@@ -175,7 +174,7 @@ export function CourierPage() {
   const { notify } = useStore();
   const { navigate } = useRouter();
   const queryClient = useQueryClient();
-  const { data, isPending, isError, refetch } = useCourierDeliveries('both', status === 'authenticated');
+  const { data, isPending, isError, refetch } = useCourierDeliveries(status === 'authenticated');
   const [busy, setBusy] = useState(false);
 
   if (status === 'loading') {

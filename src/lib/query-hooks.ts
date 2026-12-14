@@ -6,5 +6,5 @@ export const COURIER_DELIVERIES_KEY = ['courier-deliveries'] as const;
 export const useAddresses = (enabled = true) => useQuery({ queryKey: ADDRESSES_KEY, queryFn: fetchAddresses, enabled, staleTime: 30_000 });
 export const useOrders = (enabled = true) => useQuery({ queryKey: ORDERS_KEY, queryFn: () => fetchOrders(1), enabled, staleTime: 30_000 });
 export const useProvinces = () => useQuery({ queryKey: ['provinces'], queryFn: fetchProvinces, staleTime: 86_400_000 });
-export const useCourierDeliveries = (scope: 'available' | 'mine', enabled = true) =>
+export const useCourierDeliveries = (enabled = true) =>
   useQuery({ queryKey: COURIER_DELIVERIES_KEY, queryFn: () => Promise.all([fetchCourierDeliveries('available'), fetchCourierDeliveries('mine')]).then(([available, mine]) => ({ available, mine })), enabled, refetchInterval: 30_000 });
