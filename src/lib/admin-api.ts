@@ -3,7 +3,7 @@ import { api } from '@/lib/api';
 export type AdminUser = { public_id: string; name: string; email: string; role: string; status: string; created_at: string };
 export type AdminStore = { public_id: string; slug: string; name: string; status: string; created_at?: string };
 export type AdminProduct = { public_id: string; name: string; slug: string; status: string; is_featured: boolean; store?: { name: string }; category?: { name: string } | null; created_at?: string };
-export type AdminCategory = { public_id: string; slug: string; name: string };
+export type AdminCategory = { slug: string; name: string };
 export type AdminOrder = { public_id: string; number: string; status: string; total_amount: number; commission_amount: number | null; placed_at: string | null; created_at: string };
 export type AdminPayment = { public_id: string; method: string; status: string; amount: { amount: number; currency: string } | number; created_at: string };
 export type AdminDashboard = {
@@ -15,8 +15,9 @@ export type Page<T> = { data: T[]; meta: { current_page: number; last_page: numb
 
 export const fetchAdminDashboard = async () => (await api<{ data: AdminDashboard }>('/admin/dashboard')).data;
 export const fetchAdminUsers = async (page = 1) => (await api<Page<AdminUser>>(`/admin/users?page=${page}`)).data;
-export const updateAdminUser = async (id: string, input: { status?: 'active' | 'suspended'; role?: string }) => (await api<{ data: AdminUser }>(`/admin/users/${encodeURIComponent(id)}`, { method: 'PUT', body: input })).data;
+export const updateAdminUser = async (id: string, input: { status?: 'active' | 'blocked'; role?: string }) => (await api<{ data: AdminUser }>(`/admin/users/${encodeURIComponent(id)}`, { method: 'PUT', body: input })).data;
 export const fetchAdminStores = async (page = 1) => (await api<Page<AdminStore>>(`/admin/stores?page=${page}`)).data;
+export const addStoreMember = (id: string, email: string) => api(`/admin/stores/${encodeURIComponent(id)}/members`, { method: 'PUT', body: { email } });
 export const updateAdminStore = async (id: string, status: 'pending' | 'active' | 'suspended') => (await api<{ data: AdminStore }>(`/admin/stores/${encodeURIComponent(id)}`, { method: 'PUT', body: { status } })).data;
 export const fetchAdminProducts = async (page = 1) => (await api<Page<AdminProduct>>(`/admin/products?page=${page}`)).data;
 export const updateAdminProduct = async (id: string, input: { status?: 'draft' | 'active' | 'archived'; is_featured?: boolean }) => (await api<{ data: AdminProduct }>(`/admin/products/${encodeURIComponent(id)}`, { method: 'PUT', body: input })).data;

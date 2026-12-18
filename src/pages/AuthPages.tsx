@@ -43,6 +43,12 @@ export function ResetPasswordPage() {
 
 export function EmailVerificationPage() {
   const { user, resendVerification } = useAuth(); const [sent, setSent] = useState(false); const [error, setError] = useState('');
+  const { path } = useRouter();
+  const result = new URLSearchParams(path.split('?')[1] ?? '').get('status');
   const resend = async () => { try { await resendVerification(); setSent(true); } catch (cause) { setError(cause instanceof ApiError ? cause.message : 'Não foi possível reenviar o email.'); } };
+  if (result === 'verified' || result === 'invalid') {
+    const ok = result === 'verified';
+    return <AuthLayout title={ok ? 'Email confirmado' : 'Link inválido'} subtitle={ok ? 'A tua conta está pronta para comprar.' : 'O link expirou ou não é válido. Entra na conta e pede um novo.'}><button onClick={() => { window.location.assign(ok ? '/conta' : '/login'); }} className="w-full rounded-full bg-primary-600 py-3 text-sm font-bold text-white">{ok ? 'Continuar' : 'Entrar'}</button></AuthLayout>;
+  }
   return <AuthLayout title="Confirma o teu email" subtitle="Precisamos de confirmar o teu endereço antes de algumas ações importantes."><div className="flex flex-col items-center gap-4 text-center"><span className="flex h-16 w-16 items-center justify-center rounded-full bg-primary-50 text-primary-700"><Mail className="h-7 w-7" /></span><p className="text-sm text-neutral-600">Enviámos uma mensagem para <strong>{user?.email ?? 'o teu email'}</strong>. Abre-a e segue o link de confirmação.</p>{sent && <p className="flex items-center gap-2 text-sm text-primary-700"><CheckCircle2 className="h-4 w-4" /> Email reenviado.</p>}<ErrorMessage message={error} /><button onClick={resend} className="rounded-full border border-neutral-200 px-5 py-2.5 text-sm font-semibold text-neutral-700 hover:bg-neutral-50">Reenviar email</button></div></AuthLayout>;
 }

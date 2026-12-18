@@ -18,29 +18,49 @@ const StoreContext = createContext<StoreContextValue | null>(null);
 function read<T>(key: string, fallback: T): T { try { const value = localStorage.getItem(key); return value ? JSON.parse(value) as T : fallback; } catch { return fallback; } }
 let toastId = 0;
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const { status } = useAuth();
+  const { status, user } = useAuth();
+  const userId = user?.id ?? null;
   const [cart, setCart] = useState<CartItem[]>(() => read('kikis:cart', []));
   const [wishlist, setWishlist] = useState<string[]>(() => read('kikis:wishlist', []));
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [ready, setReady] = useState(false);
-  const synced = useRef(false);
+  // Dono actual da sacola: 'guest', o id do utilizador, ou null antes da primeira sincronização.
+  const owner = useRef<string | null>(null);
   const notify = useCallback((message: string, tone: Toast['tone'] = 'success') => { const id = ++toastId; setToasts((items) => [...items, { id, message, tone }]); window.setTimeout(() => setToasts((items) => items.filter((item) => item.id !== id)), 3200); }, []);
 
   useEffect(() => {
-    if (status === 'loading' || synced.current) return;
-    synced.current = true;
+    if (status === 'loading') return;
+    const next = userId ?? 'guest';
+    const previous = owner.current;
+    if (previous === next) return;
+    owner.current = next;
+
+    // Saiu da conta: os dados dessa conta não podem ficar no navegador.
+    if (previous !== null && previous !== 'guest') {
+      setCart([]); setWishlist([]);
+      localStorage.removeItem('kikis:cart'); localStorage.removeItem('kikis:wishlist');
+    }
     const localCart = read<CartItem[]>('kikis:cart', []); const localWishlist = read<string[]>('kikis:wishlist', []);
-    if (status === 'guest') { setCart(localCart); setWishlist(localWishlist); setReady(true); return; }
+    if (next === 'guest') { setCart(localCart); setWishlist(localWishlist); setReady(true); return; }
+
     setReady(false);
     void Promise.allSettled([localCart.length ? mergeCart(localCart) : fetchCart(), localWishlist.length ? mergeFavorites(localWishlist) : fetchFavorites()]).then(([cartResult, wishlistResult]) => {
+      if (owner.current !== next) return;
       if (cartResult.status === 'fulfilled') { setCart(cartToLines(cartResult.value)); localStorage.removeItem('kikis:cart'); } else setCart(localCart);
       if (wishlistResult.status === 'fulfilled') { setWishlist(wishlistResult.value); localStorage.removeItem('kikis:wishlist'); } else setWishlist(localWishlist);
       setReady(true);
     });
-  }, [status]);
+  }, [status, userId]);
   useEffect(() => { if (ready && status === 'guest') { localStorage.setItem('kikis:cart', JSON.stringify(cart)); localStorage.setItem('kikis:wishlist', JSON.stringify(wishlist)); } }, [cart, wishlist, ready, status]);
 
-  const addToCart = useCallback((productId: string, quantity = 1, variant?: string) => { setCart((items) => { const index = items.findIndex((item) => item.productId === productId && item.variant === variant); if (index < 0) return [...items, { productId, quantity: Math.min(MAX_PER_LINE, quantity), variant }]; const next = [...items]; next[index] = { ...next[index], quantity: Math.min(MAX_PER_LINE, next[index].quantity + quantity) }; return next; }); if (status === 'authenticated') void putCartItem(productId, quantity).catch(() => notify('Não foi possível atualizar a sacola na conta.', 'error')); notify('Produto adicionado à sacola'); }, [notify, status]);
+  const addToCart = useCallback((productId: string, quantity = 1, variant?: string) => {
+    const same = (item: CartItem) => item.productId === productId && item.variant === variant;
+    // A API define (não soma) a quantidade: envia-se o total da linha.
+    const total = Math.min(MAX_PER_LINE, (cart.find(same)?.quantity ?? 0) + quantity);
+    setCart((items) => items.some(same) ? items.map((item) => same(item) ? { ...item, quantity: total } : item) : [...items, { productId, quantity: total, variant }]);
+    if (status === 'authenticated') void putCartItem(productId, total).catch(() => notify('Não foi possível atualizar a sacola na conta.', 'error'));
+    notify('Produto adicionado à sacola');
+  }, [cart, notify, status]);
   const updateQuantity = useCallback((productId: string, quantity: number, variant?: string) => { const next = Math.max(0, Math.min(MAX_PER_LINE, quantity)); setCart((items) => next === 0 ? items.filter((item) => !(item.productId === productId && item.variant === variant)) : items.map((item) => item.productId === productId && item.variant === variant ? { ...item, quantity: next } : item)); if (status === 'authenticated') void putCartItem(productId, next).catch(() => notify('Não foi possível atualizar a sacola.', 'error')); }, [notify, status]);
   const removeFromCart = useCallback((productId: string, variant?: string) => updateQuantity(productId, 0, variant), [updateQuantity]);
   const clearCart = useCallback(() => { setCart([]); if (status === 'authenticated') void deleteCart(); }, [status]);

@@ -64,6 +64,7 @@ export interface Order {
   items: OrderItem[];
   total: number;
   canCancel?: boolean;
+  deliveryCode?: string;
 }
 
 export interface Address {

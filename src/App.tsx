@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes as Switch, Link } from 'react-router-dom';
+import { BrowserRouter, Route, Routes as Switch, Link, Navigate } from 'react-router-dom';
 import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
 import { ToastContainer } from '@/components/Toasts';
@@ -66,6 +66,10 @@ export default function App() {
               <Route path="/recuperar-password" element={<ForgotPasswordPage />} />
               <Route path="/redefinir-password" element={<ResetPasswordPage />} />
               <Route path="/verificar-email" element={<EmailVerificationPage />} />
+              {/* Endereços usados nos e-mails enviados pela API */}
+              <Route path="/email-verification" element={<EmailVerificationPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
+              <Route path="/orders/:number" element={<Navigate to="/conta/encomendas" replace />} />
               <Route path="*" element={<NotFound />} />
             </Switch>
           </main>

@@ -2,6 +2,7 @@ import { Heart, Loader2, MapPin, Package, Settings, ShoppingBag, User } from 'lu
 import type { ReactNode } from 'react';
 import { useStore } from '@/store/StoreContext';
 import { useAuth } from '@/lib/auth';
+import { AccountDetails } from '@/components/AccountDetails';
 import { useAddresses, useOrders } from '@/lib/query-hooks';
 import { useProductsBySlugs } from '@/hooks/useProductsBySlugs';
 import { useRouter } from '@/router';
@@ -126,6 +127,9 @@ export function AccountPage() {
         <section className="rounded-2xl border border-neutral-200 bg-white p-5">
           <h2 className="mb-3 flex items-center gap-2 text-base font-bold">
             <User className="h-4 w-4 text-primary-600" /> Dados pessoais
+            <button onClick={() => navigate('/conta/definicoes')} className="ml-auto text-sm font-semibold text-primary-700 hover:underline">
+              {user?.email_verified ? 'Editar' : 'Editar e confirmar email'}
+            </button>
           </h2>
           <dl className="space-y-2 text-sm">
             {[
@@ -252,6 +256,13 @@ export function AccountOrdersPage() {
                   {o.status}
                 </span>
               </div>
+              {o.deliveryCode && (
+                <div className="mt-3 rounded-xl border border-dashed border-primary-600 bg-primary-50/50 p-3">
+                  <p className="text-xs text-neutral-500">Código de entrega da encomenda <strong>{o.id}</strong></p>
+                  <p className="font-mono text-2xl font-bold tracking-widest text-primary-700">{o.deliveryCode}</p>
+                  <p className="text-xs text-neutral-500">Dá-o ao entregador só depois de receberes os produtos.</p>
+                </div>
+              )}
               <ul className="flex flex-wrap gap-3 py-3">
                 {o.items.map((it) => (
                   <li key={`${it.productId}-${it.name ?? ''}`} className="flex items-center gap-2.5">
@@ -319,20 +330,11 @@ export function AccountWishlistPage() {
 
 export function AccountSettingsPage() {
   const { notify } = useStore();
-  const { user } = useAuth();
   return (
     <AccountShell section="definicoes">
       <h1 className="mb-5 text-2xl font-bold">Definições da conta</h1>
       <div className="space-y-3">
-        <div className="rounded-2xl border border-neutral-200 bg-white p-4">
-          <p className="text-sm font-semibold">{user?.name}</p>
-          <p className="text-xs text-neutral-500">{user?.email}</p>
-          {user && !user.email_verified && (
-            <p className="mt-2 rounded-lg bg-accent-50 px-4 py-2 text-xs text-accent-600">
-              O teu email ainda não está confirmado. Verifica a caixa de entrada.
-            </p>
-          )}
-        </div>
+        <AccountDetails />
         {[
           ['Notificações por email', 'Receber novidades e promoções'],
           ['Notificações de encomenda', 'Atualizações de estado e entrega'],

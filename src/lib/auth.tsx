@@ -13,7 +13,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const user = me.data ?? null;
   const login = useCallback(async (input: { email: string; password: string; remember?: boolean }) => { const data = (await api<{ data: User }>('/auth/login', { method: 'POST', body: input })).data; client.setQueryData(ME_KEY, data); return data; }, [client]);
   const register = useCallback(async (input: RegisterInput) => { const data = (await api<{ data: User }>('/auth/register', { method: 'POST', body: input })).data; client.setQueryData(ME_KEY, data); return data; }, [client]);
-  const logout = useCallback(async () => { await api('/auth/logout', { method: 'POST' }); client.setQueryData(ME_KEY, null); }, [client]);
+  const logout = useCallback(async () => { await api('/auth/logout', { method: 'POST' }); client.removeQueries({ predicate: (query) => query.queryKey[0] !== ME_KEY[0] }); client.setQueryData(ME_KEY, null); }, [client]);
   const updateProfile = useCallback(async (input: { name?: string; phone?: string | null }) => { const data = (await api<{ data: User }>('/me', { method: 'PATCH', body: input })).data; client.setQueryData(ME_KEY, data); return data; }, [client]);
   const changePassword = useCallback(async (input: { current_password: string; password: string; password_confirmation: string }) => { await api('/me/password', { method: 'PUT', body: input }); }, []);
   const resendVerification = useCallback(async () => { await api('/auth/email/verification-notification', { method: 'POST' }); }, []);

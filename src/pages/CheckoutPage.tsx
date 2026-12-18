@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Banknote, CheckCircle2, Landmark, Loader2, Package } from 'lucide-react';
 import type { Order } from '@/types';
+import { AddressForm } from '@/components/AddressForm';
+import { ApiError } from '@/lib/api';
 import { useStore } from '@/store/StoreContext';
 import { useAuth } from '@/lib/auth';
 import { useAddresses } from '@/lib/query-hooks';
@@ -31,6 +33,9 @@ export function CheckoutPage() {
   const [payment, setPayment] = useState<PaymentMethod>('cash_on_delivery');
   const [placing, setPlacing] = useState(false);
   const [confirmed, setConfirmed] = useState<Order | null>(null);
+  const [addingAddress, setAddingAddress] = useState(false);
+  // A mesma chave é reutilizada ao repetir o mesmo pedido.
+  const attempt = useRef({ signature: '', key: '' });
 
   const userAddresses = addresses ?? [];
 
@@ -105,11 +110,14 @@ export function CheckoutPage() {
     }
     setPlacing(true);
     try {
-      const order = await apiPlaceOrder({ payment_method: payment, address_id: addressId }, newIdempotencyKey());
+      const signature = JSON.stringify([addressId, payment, cart]);
+      if (attempt.current.signature !== signature) attempt.current = { signature, key: newIdempotencyKey() };
+      const order = await apiPlaceOrder({ payment_method: payment, address_id: addressId }, attempt.current.key);
       setConfirmed(order);
       clearCart();
-    } catch {
-      notify('Não foi possível finalizar a encomenda. Tenta novamente.', 'error');
+    } catch (cause) {
+      const message = cause instanceof ApiError ? Object.values(cause.fieldErrors())[0] ?? cause.message : null;
+      notify(message ?? 'Não foi possível finalizar a encomenda. Tenta novamente.', 'error');
     } finally {
       setPlacing(false);
     }
@@ -139,14 +147,13 @@ export function CheckoutPage() {
               <div className="flex items-center justify-center gap-2 py-8 text-sm text-neutral-400">
                 <Loader2 className="h-4 w-4 animate-spin" /> A carregar moradas...
               </div>
-            ) : userAddresses.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-neutral-300 p-5 text-center">
-                <p className="text-sm text-neutral-500">Ainda não tens moradas guardadas.</p>
-                <p className="mt-1 text-xs text-neutral-400">
-                  Adiciona uma morada na tua conta para continuar. (A criação de moradas no checkout chega na próxima fase.)
-                </p>
-              </div>
+            ) : userAddresses.length === 0 || addingAddress ? (
+              <AddressForm
+                onSaved={(id) => { setAddressId(id); setAddingAddress(false); }}
+                onCancel={userAddresses.length > 0 ? () => setAddingAddress(false) : undefined}
+              />
             ) : (
+              <>
               <div className="grid gap-2.5 sm:grid-cols-2">
                 {userAddresses.map((a) => (
                   <button
@@ -167,6 +174,10 @@ export function CheckoutPage() {
                   </button>
                 ))}
               </div>
+              <button type="button" onClick={() => setAddingAddress(true)} className="mt-3 text-sm font-semibold text-primary-700 hover:underline">
+                Adicionar outra morada
+              </button>
+              </>
             )}
           </section>
 

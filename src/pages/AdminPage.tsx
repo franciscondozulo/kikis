@@ -20,6 +20,7 @@ import {
   fetchAdminDashboard,
   fetchAdminOrders,
   fetchAdminProducts,
+  addStoreMember,
   fetchAdminStores,
   fetchAdminUsers,
   updateAdminProduct,
@@ -67,6 +68,7 @@ const roleLabels: Record<string, string> = {
 const userStatusStyles: Record<string, string> = {
   active: 'bg-primary-50 text-primary-700',
   suspended: 'bg-error-50 text-error-600',
+  blocked: 'bg-error-50 text-error-600',
 };
 
 const storeStatusStyles: Record<string, string> = {
@@ -101,7 +103,7 @@ export function AdminPage() {
   const ordersQuery = useQuery({ queryKey: ['admin-orders'], queryFn: () => fetchAdminOrders(), enabled: tab === 'encomendas' && authStatus === 'authenticated', retry: false });
 
   const userMutation = useMutation({
-    mutationFn: ({ id, input }: { id: string; input: { status?: 'active' | 'suspended' } }) => updateAdminUser(id, input),
+    mutationFn: ({ id, input }: { id: string; input: { status?: 'active' | 'blocked' } }) => updateAdminUser(id, input),
     onSuccess: () => { notify('Utilizador actualizado'); void queryClient.invalidateQueries({ queryKey: ['admin-users'] }); },
     onError: () => notify('Não foi possível actualizar o utilizador.', 'error'),
   });
@@ -109,6 +111,11 @@ export function AdminPage() {
     mutationFn: ({ id, status }: { id: string; status: 'active' | 'suspended' | 'pending' }) => updateAdminStore(id, status),
     onSuccess: () => { notify('Loja actualizada'); void queryClient.invalidateQueries({ queryKey: ['admin-stores'] }); },
     onError: () => notify('Não foi possível actualizar a loja.', 'error'),
+  });
+  const memberMutation = useMutation({
+    mutationFn: ({ id, email }: { id: string; email: string }) => addStoreMember(id, email),
+    onSuccess: () => notify('Vendedor associado à loja'),
+    onError: () => notify('Não foi possível associar. Confirma que o email tem conta.', 'error'),
   });
   const productMutation = useMutation({
     mutationFn: ({ id, input }: { id: string; input: { status?: 'draft' | 'active' | 'archived'; is_featured?: boolean } }) => updateAdminProduct(id, input),
@@ -252,7 +259,7 @@ export function AdminPage() {
                         </td>
                         <td className="px-4 py-3">
                           <button
-                            onClick={() => userMutation.mutate({ id: u.public_id, input: { status: u.status === 'active' ? 'suspended' : 'active' } })}
+                            onClick={() => userMutation.mutate({ id: u.public_id, input: { status: u.status === 'active' ? 'blocked' : 'active' } })}
                             disabled={userMutation.isPending}
                             className="rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 disabled:opacity-60"
                           >
@@ -309,6 +316,13 @@ export function AdminPage() {
                                 Aprovar
                               </button>
                             )}
+                            <button
+                              onClick={() => { const email = window.prompt(`Email da conta que vai gerir ${s.name}`)?.trim(); if (email) memberMutation.mutate({ id: s.public_id, email }); }}
+                              disabled={memberMutation.isPending}
+                              className="rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 disabled:opacity-60"
+                            >
+                              Associar vendedor
+                            </button>
                             {s.status !== 'suspended' && (
                               <button
                                 onClick={() => storeMutation.mutate({ id: s.public_id, status: 'suspended' })}
@@ -412,10 +426,10 @@ export function AdminPage() {
               ) : (
                 <ul className="overflow-hidden rounded-2xl border border-neutral-200 bg-white">
                   {categoriesQuery.data.map((c) => (
-                    <li key={c.public_id} className="flex items-center justify-between gap-3 border-b border-neutral-100 px-4 py-3 last:border-b-0">
+                    <li key={c.slug} className="flex items-center justify-between gap-3 border-b border-neutral-100 px-4 py-3 last:border-b-0">
                       <span className="text-sm font-medium">{c.name}</span>
                       <button
-                        onClick={() => categoryMutation.mutate({ action: 'delete', id: c.public_id })}
+                        onClick={() => categoryMutation.mutate({ action: 'delete', id: c.slug })}
                         disabled={categoryMutation.isPending}
                         className="rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-semibold text-error-600 hover:bg-error-50 disabled:opacity-60"
                       >

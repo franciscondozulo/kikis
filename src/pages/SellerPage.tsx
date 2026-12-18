@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   BarChart3,
-  CheckCircle2,
   DollarSign,
   LayoutDashboard,
   Loader2,
@@ -23,7 +22,6 @@ import {
   fetchSellerOrders,
   fetchSellerProducts,
   fetchSellerStores,
-  updateSellerOrderStatus,
   type SellerOrder,
 } from '@/lib/seller-api';
 import { StockBadge } from '@/components/shared';
@@ -153,16 +151,6 @@ function SellerPanel({
 
   const invalidate = (key: string) => () => queryClient.invalidateQueries({ queryKey: [key, storeId] });
 
-  const orderStatusMutation = useMutation({
-    mutationFn: ({ orderId, status }: { orderId: string; status: SellerOrder['status'] }) =>
-      updateSellerOrderStatus(storeId, orderId, status),
-    onSuccess: () => {
-      notify('Estado da encomenda actualizado');
-      invalidate('seller-orders')();
-    },
-    onError: () => notify('Não foi possível actualizar o estado. Tenta novamente.', 'error'),
-  });
-
   const stockMutation = useMutation({
     mutationFn: ({ productId, delta }: { productId: string; delta: number }) =>
       adjustSellerStock(storeId, productId, delta, 'manual'),
@@ -267,8 +255,6 @@ function SellerPanel({
           {tab === 'encomendas' && (
             <OrdersTable
               query={ordersQuery}
-              onStatus={(orderId, next) => orderStatusMutation.mutate({ orderId, status: next })}
-              busy={orderStatusMutation.isPending}
             />
           )}
 
@@ -333,26 +319,26 @@ function ProductsTable({
           </thead>
           <tbody>
             {rows.map((p) => (
-              <tr key={p.id} className="border-b border-neutral-100 transition-colors hover:bg-neutral-50">
+              <tr key={p.public_id} className="border-b border-neutral-100 transition-colors hover:bg-neutral-50">
                 <td className="px-4 py-3">
                   <button onClick={() => navigate(`/produto/${p.slug}`)} className="max-w-72 truncate text-left font-medium">
                     {p.name}
                   </button>
                 </td>
-                <td className="px-4 py-3 font-semibold">{formatPrice(p.price.amount / 100)}</td>
+                <td className="px-4 py-3 font-semibold">{formatPrice(p.price_amount / 100)}</td>
                 <td className="px-4 py-3"><StockBadge stock={p.stock_total} /></td>
                 <td className="px-4 py-3 capitalize text-neutral-600">{p.status}</td>
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-1.5">
                     <button
-                      onClick={() => onAdjustStock(p.id, -1)}
+                      onClick={() => onAdjustStock(p.public_id, -1)}
                       disabled={busy || p.stock_total === 0}
                       className="h-7 w-7 rounded-lg border border-neutral-200 font-bold text-neutral-600 hover:bg-neutral-50 disabled:opacity-40"
                     >
                       −
                     </button>
                     <button
-                      onClick={() => onAdjustStock(p.id, 1)}
+                      onClick={() => onAdjustStock(p.public_id, 1)}
                       disabled={busy}
                       className="h-7 w-7 rounded-lg border border-neutral-200 font-bold text-neutral-600 hover:bg-neutral-50 disabled:opacity-40"
                     >
@@ -371,12 +357,8 @@ function ProductsTable({
 
 function OrdersTable({
   query,
-  onStatus,
-  busy,
 }: {
   query: ReturnType<typeof useQuery<Awaited<ReturnType<typeof fetchSellerOrders>>>>;
-  onStatus: (orderId: string, status: SellerOrder['status']) => void;
-  busy: boolean;
 }) {
   if (query.isPending) {
     return (
@@ -417,13 +399,10 @@ function OrdersTable({
               <th className="px-4 py-3 font-semibold">Artigos</th>
               <th className="px-4 py-3 font-semibold">Total</th>
               <th className="px-4 py-3 font-semibold">Estado</th>
-              <th className="px-4 py-3 font-semibold">Avançar</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((o) => {
-              const next: SellerOrder['status'] | null =
-                o.status === 'pending' ? 'picked_up' : o.status === 'picked_up' ? 'delivered' : null;
               return (
                 <tr key={o.public_id} className="border-b border-neutral-100 transition-colors hover:bg-neutral-50">
                   <td className="px-4 py-3 font-semibold">{o.order?.number ?? o.public_id.slice(0, 8)}</td>
@@ -434,20 +413,6 @@ function OrdersTable({
                     <span className={cn('rounded-full px-2.5 py-1 text-xs font-semibold', orderStatusStyles[o.status])}>
                       {orderStatusLabels[o.status]}
                     </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    {next ? (
-                      <button
-                        onClick={() => onStatus(o.public_id, next)}
-                        disabled={busy}
-                        className="flex items-center gap-1.5 rounded-full bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-700 disabled:opacity-60"
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        {next === 'picked_up' ? 'Marcar recolhido' : 'Marcar entregue'}
-                      </button>
-                    ) : (
-                      <span className="text-xs text-neutral-400">—</span>
-                    )}
                   </td>
                 </tr>
               );
