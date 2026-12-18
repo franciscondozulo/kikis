@@ -6,6 +6,7 @@ import {
   type ApiProduct,
 } from "@/lib/catalog-api";
 import { useRouter } from "@/router";
+import { useAuth } from "@/lib/auth";
 import { Hero } from "@/components/Hero";
 import { Shelf } from "@/components/Sheff";
 import { FlashDeal } from "@/components/FlashDeal";
@@ -13,6 +14,7 @@ import { useEffect, useRef, useState } from "react";
 
 export function HomePage() {
   const { navigate } = useRouter();
+  const { user } = useAuth();
   const { data: apiCategories } = useCategories();
   const categories = apiCategories ?? [];
 
@@ -137,19 +139,21 @@ export function HomePage() {
               <Sparkles size="16" /> Vende no Kikis
             </span>
             <h2 className="text-2xl font-extrabold sm:text-3xl">
-              Milhões de compradores à espera dos teus produtos
+              Vender no Kikis é para lojas dos polos comerciais
             </h2>
             <p className="text-sm text-neutral-300">
-              Cria a tua loja, publica produtos e acompanha as vendas num painel
-              pensado para quem quer crescer.
+              Só vendem lojas de polos comerciais cadastrados e autorizados pela plataforma.
+              Se a tua loja já foi autorizada, gere os produtos e as vendas no teu painel.
             </p>
           </div>
-          <button
-            onClick={() => navigate("/vendedor")}
-            className="flex items-center gap-2 rounded-full bg-white px-4 h-12 text-sm font-bold text-primary-950 transition-transform hover:scale-[1.02]"
-          >
-            Abrir a minha loja <ArrowRight className="h-4 w-4" />
-          </button>
+          {(user?.role === 'seller' || user?.role === 'admin') && (
+            <button
+              onClick={() => navigate("/vendedor")}
+              className="flex items-center gap-2 rounded-full bg-white px-4 h-12 text-sm font-bold text-primary-950 transition-transform hover:scale-[1.02]"
+            >
+              Abrir o meu painel <ArrowRight className="h-4 w-4" />
+            </button>
+          )}
         </div>
       </section>
       <Shelf

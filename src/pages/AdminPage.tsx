@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   DollarSign,
   LayoutDashboard,
+  MapPin,
   Loader2,
   Package,
   ShoppingCart,
@@ -11,6 +12,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
+import { AdminHubs, AdminStoreForm } from '@/components/AdminHubs';
 import { useStore } from '@/store/StoreContext';
 import { cn, formatPrice, formatDate } from '@/lib/format';
 import {
@@ -28,7 +30,7 @@ import {
   updateAdminUser,
 } from '@/lib/admin-api';
 
-type Tab = 'resumo' | 'utilizadores' | 'lojas' | 'produtos' | 'categorias' | 'encomendas';
+type Tab = 'resumo' | 'utilizadores' | 'polos' | 'lojas' | 'produtos' | 'categorias' | 'encomendas';
 
 function Loading({ label }: { label: string }) {
   return (
@@ -159,6 +161,7 @@ export function AdminPage() {
   const tabs: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
     { id: 'resumo', label: 'Resumo', icon: LayoutDashboard },
     { id: 'utilizadores', label: 'Utilizadores', icon: Users },
+    { id: 'polos', label: 'Polos comerciais', icon: MapPin },
     { id: 'lojas', label: 'Lojas', icon: StoreIcon },
     { id: 'produtos', label: 'Produtos', icon: Package },
     { id: 'categorias', label: 'Categorias', icon: Tag },
@@ -274,6 +277,8 @@ export function AdminPage() {
             </div>
           ))}
 
+          {tab === 'polos' && <AdminHubs />}
+          {tab === 'lojas' && <AdminStoreForm />}
           {tab === 'lojas' && (storesQuery.isPending ? (
             <Loading label="A carregar lojas..." />
           ) : storesQuery.isError ? (
@@ -287,6 +292,7 @@ export function AdminPage() {
                   <thead className="border-b border-neutral-200 bg-neutral-50 text-xs uppercase tracking-wide text-neutral-500">
                     <tr>
                       <th className="px-4 py-3 font-semibold">Loja</th>
+                      <th className="px-4 py-3 font-semibold">Polo</th>
                       <th className="px-4 py-3 font-semibold">Registada</th>
                       <th className="px-4 py-3 font-semibold">Estado</th>
                       <th className="px-4 py-3 font-semibold">Acções</th>
@@ -299,6 +305,7 @@ export function AdminPage() {
                           <p className="font-medium">{s.name}</p>
                           <p className="text-xs text-neutral-400">/{s.slug}</p>
                         </td>
+                        <td className="px-4 py-3 text-neutral-500">{s.hub?.name ?? 'Sem polo (não vende)'}</td>
                         <td className="px-4 py-3 text-neutral-500">{s.created_at ? formatDate(s.created_at) : '—'}</td>
                         <td className="px-4 py-3">
                           <span className={cn('rounded-full px-2.5 py-1 text-xs font-semibold', storeStatusStyles[s.status] ?? 'bg-neutral-100 text-neutral-500')}>

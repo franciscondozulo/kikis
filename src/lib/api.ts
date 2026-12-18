@@ -1,4 +1,4 @@
-const rawApiUrl = import.meta.env.VITE_API_URL;
+const rawApiUrl = 'https://api.kikis.ao';
 export const API_URL = (rawApiUrl ?? 'http://localhost:8000').replace(/\/$/, '');
 
 export type ProblemDetails = {
@@ -38,11 +38,15 @@ function xsrfToken(): string {
 
 let csrfRequest: Promise<void> | null = null;
 async function fetchCsrfCookie(): Promise<void> {
-  csrfRequest ??= fetch(`${API_URL}/sanctum/csrf-cookie`, { credentials: 'include' })
-    .then(() => undefined)
-    .finally(() => {
-      csrfRequest = null;
-    });
+  csrfRequest ??= (async () => {
+    try {
+      const res = await fetch(`${API_URL}/sanctum/csrf-cookie`, { credentials: 'include' });
+      if (!res.ok) throw new ApiError({ title: 'Erro no pedido', status: res.status });
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
+      throw new ApiError({ title: 'Sem ligação ao servidor', status: 0, detail: 'Não foi possível contactar o servidor. Tente novamente.' });
+    }
+  })().finally(() => { csrfRequest = null; });
   await csrfRequest;
 }
 

@@ -13,11 +13,14 @@ import {
   Truck,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
+import { SellerProductForm } from '@/components/SellerProductForm';
 import { useRouter } from '@/router';
 import { useStore } from '@/store/StoreContext';
 import { cn, formatPrice, formatDate } from '@/lib/format';
 import {
   adjustSellerStock,
+  updateSellerProduct,
+  type SellerProduct,
   fetchSellerDashboard,
   fetchSellerOrders,
   fetchSellerProducts,
@@ -100,7 +103,7 @@ export function SellerPage() {
         </span>
         <h1 className="text-2xl font-bold">Ainda não tens uma loja</h1>
         <p className="max-w-sm text-neutral-500">
-          A área do vendedor fica disponível quando a tua conta for associada a uma loja do marketplace.
+          A venda no Kikis é reservada a lojas de polos comerciais cadastrados e autorizados. A área do vendedor abre quando a tua conta for associada a uma dessas lojas.
         </p>
         <a href="/conta" className="mt-2 rounded-full bg-primary-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-primary-700">
           Voltar à minha conta
@@ -109,7 +112,16 @@ export function SellerPage() {
     );
   }
 
-  return <SellerPanel storeId={store.id} userName={user?.name ?? store.name} tab={tab} setTab={setTab} storesError={storesQuery.isError} onRetry={() => void storesQuery.refetch()} queryClient={queryClient} notify={notify} />;
+  return (
+    <>
+      {store.can_sell === false && (
+        <p className="mx-auto mt-4 max-w-7xl rounded-xl bg-accent-50 px-4 py-3 text-sm text-accent-600">
+          A tua loja ainda não está autorizada a vender: precisa de estar ativa num polo comercial ativo. Até lá podes consultar o painel, mas não criar produtos nem alterar stock.
+        </p>
+      )}
+      <SellerPanel storeId={store.id} userName={user?.name ?? store.name} tab={tab} setTab={setTab} storesError={storesQuery.isError} onRetry={() => void storesQuery.refetch()} queryClient={queryClient} notify={notify} />
+    </>
+  );
 }
 
 function SellerPanel({
@@ -159,6 +171,13 @@ function SellerPanel({
       invalidate('seller-products')();
     },
     onError: () => notify('Não foi possível ajustar o stock. Tenta novamente.', 'error'),
+  });
+
+  const [editing, setEditing] = useState<SellerProduct | 'new' | null>(null);
+  const statusMutation = useMutation({
+    mutationFn: ({ productId, status }: { productId: string; status: 'draft' | 'active' }) => updateSellerProduct(storeId, productId, { status }),
+    onSuccess: (_, { status }) => { notify(status === 'active' ? 'Produto publicado' : 'Produto passou a rascunho'); invalidate('seller-products')(); },
+    onError: () => notify('Não foi possível alterar o estado. Confirma que a loja está autorizada a vender.', 'error'),
   });
 
   const tabs: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
@@ -245,7 +264,17 @@ function SellerPanel({
           )}
 
           {tab === 'produtos' && (
+            <div className="mt-6 flex justify-end">
+              <button onClick={() => setEditing('new')} className="rounded-full bg-primary-600 px-5 py-2 text-sm font-semibold text-white hover:bg-primary-700">Novo produto</button>
+            </div>
+          )}
+          {tab === 'produtos' && editing && (
+            <SellerProductForm key={editing === 'new' ? 'new' : editing.public_id} storeId={storeId} product={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />
+          )}
+          {tab === 'produtos' && (
             <ProductsTable
+              onEdit={setEditing}
+              onToggleStatus={(productId, status) => statusMutation.mutate({ productId, status })}
               query={productsQuery}
               onAdjustStock={(productId, delta) => stockMutation.mutate({ productId, delta })}
               busy={stockMutation.isPending}
@@ -269,7 +298,11 @@ function ProductsTable({
   query,
   onAdjustStock,
   busy,
+  onEdit,
+  onToggleStatus,
 }: {
+  onEdit: (product: SellerProduct) => void;
+  onToggleStatus: (productId: string, status: 'draft' | 'active') => void;
   query: ReturnType<typeof useQuery<Awaited<ReturnType<typeof fetchSellerProducts>>>>;
   onAdjustStock: (productId: string, delta: number) => void;
   busy: boolean;
@@ -299,7 +332,7 @@ function ProductsTable({
   if (rows.length === 0) {
     return (
       <div className="mt-6 rounded-2xl border border-dashed border-neutral-300 bg-white py-12 text-center text-sm text-neutral-500">
-        Ainda não tens produtos publicados nesta loja.
+        Ainda não tens produtos nesta loja. Cria o primeiro em “Novo produto”.
       </div>
     );
   }
@@ -315,6 +348,7 @@ function ProductsTable({
               <th className="px-4 py-3 font-semibold">Stock</th>
               <th className="px-4 py-3 font-semibold">Estado</th>
               <th className="px-4 py-3 font-semibold">Ajustar stock</th>
+              <th className="px-4 py-3 font-semibold">Acções</th>
             </tr>
           </thead>
           <tbody>
@@ -343,6 +377,14 @@ function ProductsTable({
                       className="h-7 w-7 rounded-lg border border-neutral-200 font-bold text-neutral-600 hover:bg-neutral-50 disabled:opacity-40"
                     >
                       +
+                    </button>
+                  </div>
+                </td>
+                <td className="px-4 py-3">
+                  <div className="flex gap-1.5">
+                    <button onClick={() => onEdit(p)} className="rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50">Editar</button>
+                    <button onClick={() => onToggleStatus(p.public_id, p.status === 'active' ? 'draft' : 'active')} className="rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-semibold text-primary-700 hover:bg-neutral-50">
+                      {p.status === 'active' ? 'Pausar' : 'Publicar'}
                     </button>
                   </div>
                 </td>

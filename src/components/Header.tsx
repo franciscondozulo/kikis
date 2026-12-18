@@ -61,7 +61,7 @@ function AccountDropdown() {
     { label: 'Lista de desejos', icon: Heart, to: '/conta/favoritos' },
     { label: 'Definições', icon: Settings, to: '/conta/definicoes' },
     ...(status === 'authenticated' ? [
-      { label: 'Área do vendedor', icon: Store, to: '/vendedor' },
+      ...(user?.role === 'seller' || user?.role === 'admin' ? [{ label: 'Área do vendedor', icon: Store, to: '/vendedor' }] : []),
       ...(user?.role === 'admin' ? [{ label: 'Administração', icon: ShieldCheck, to: '/administracao' }] : []),
       ...(user?.role === 'courier' ? [{ label: 'Área do estafeta', icon: Bike, to: '/entregador' }] : []),
     ] : []),
@@ -130,6 +130,7 @@ function AccountDropdown() {
 }
 
 export function Header() {
+  const { user } = useAuth();
   const { cartCount, wishlist } = useStore();
   const { navigate, path } = useRouter();
   const { categories } = useCategoryList();
@@ -232,6 +233,7 @@ export function Header() {
                 >
                   <User className="h-4 w-4" /> Conta
                 </button>
+                {(user?.role === 'seller' || user?.role === 'admin') && (
                 <button
                   onClick={() => {
                     setMobileOpen(false);
@@ -241,6 +243,7 @@ export function Header() {
                 >
                   <Store className="h-4 w-4" /> Vendedor
                 </button>
+                )}
               </div>
             </div>
           )}
